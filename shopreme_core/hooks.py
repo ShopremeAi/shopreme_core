@@ -242,3 +242,23 @@ app_license = "agpl-3.0"
 # 	"Logging DocType Name": 30  # days to retain logs
 # }
 
+#fixtures = [
+#    {
+#        "dt": "Custom Field",
+#        "filters": [
+#            ["fieldname", "like", "custom_shopreme%"]
+#       ]
+#    }
+#]
+
+custom_fields = {
+    "User": [
+        {
+            "fieldname": "custom_shopreme_pos_user",
+            "label": "POS User",
+            "fieldtype": "Check",
+            "insert_after": "email",
+            "module": "Shopreme Core"
+        }
+    ]
+}

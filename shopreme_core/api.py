@@ -1,4 +1,4 @@
-# apps/apps/shopreme_core/shopreme_core/api.py
+# apps/shopreme_core/shopreme_core/api.py
 import frappe
 from frappe.core.doctype.user.user import generate_keys
 
