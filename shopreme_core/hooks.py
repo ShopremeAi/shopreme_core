@@ -242,3 +242,45 @@ app_license = "agpl-3.0"
 # 	"Logging DocType Name": 30  # days to retain logs
 # }
 
+#fixtures = [
+#    {
+#        "dt": "Custom Field",
+#        "filters": [
+#            ["fieldname", "like", "custom_shopreme%"]
+#       ]
+#    }
+#]
+
+#custom_fields = {
+#    "User": [
+#        {
+#            "fieldname": "custom_shopreme_pos_user",
+#            "label": "POS User",
+#            "fieldtype": "Check",
+#            "insert_after": "email",
+#            "module": "Shopreme Core"
+#        }
+#    ]
+#}
+fixtures = [
+    {
+        "dt": "Custom HTML Block",
+        "filters": [
+            [
+                "name", "in", [
+                    "GetStartPageBlock", 
+                    "CustomizePageBlock", 
+                    "IntegrationsPageBlock", 
+                    "SettingsPageBlock"
+                ]
+            ]
+        ]
+    }
+]
+
+
+# Runs once when the app is installed
+after_install = "shopreme.setup_utils.disable_standard_pos"
+
+# Runs every time 'bench migrate' is executed (Highly Recommended)
+after_migrate = "shopreme.setup_utils.disable_standard_pos"
