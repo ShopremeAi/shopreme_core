@@ -10,3 +10,19 @@ def generate_pos_keys(user):
          
     # Call the core function
     return generate_keys(user)
+
+
+@frappe.whitelist()
+def receive_sync_batch(**kwargs):
+    """
+    Main batch sync endpoint — receives batched operations from ShopremePOS terminals.
+
+    Called at: POST /api/method/shopreme_core.api.receive_sync_batch
+
+    This wrapper is required because Frappe resolves @whitelist decorators
+    by the exact module path in the URL. The implementation lives in
+    sync_batch_receiver.py to keep this file clean.
+    """
+    from shopreme_core.shopreme_core.sync_batch_receiver import receive_sync_batch as _recv
+    return _recv(**kwargs)
+

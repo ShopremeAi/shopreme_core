@@ -145,6 +145,13 @@ app_license = "agpl-3.0"
 # 	}
 # }
 
+doc_events = {
+    "POS Invoice": {
+        "before_insert": "shopreme_core.shopreme_core.pos_invoice_hooks.before_insert",
+        "before_submit": "shopreme_core.shopreme_core.pos_invoice_hooks.before_submit",
+    }
+}
+
 # Scheduled Tasks
 # ---------------
 
@@ -166,6 +173,12 @@ app_license = "agpl-3.0"
 # 	],
 # }
 
+scheduler_events = {
+    "daily": [
+        "shopreme_core.shopreme_core.sync_cleanup.cleanup_old_sync_records"
+    ]
+}
+
 # Testing
 # -------
 
@@ -177,6 +190,11 @@ app_license = "agpl-3.0"
 # override_whitelisted_methods = {
 # 	"frappe.desk.doctype.event.event.get_events": "shopreme_core.event.get_events"
 # }
+
+override_whitelisted_methods = {
+    "erpnext.selling.page.point_of_sale.point_of_sale.search_items": 
+        "shopreme_core.shopreme_core.pos_overrides.search_items",
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
@@ -268,14 +286,21 @@ fixtures = [
         "filters": [
             [
                 "name", "in", [
-                    "GetStartPageBlock", 
-                    "CustomizePageBlock", 
-                    "IntegrationsPageBlock", 
+                    "GetStartPageBlock",
+                    "CustomizePageBlock",
+                    "IntegrationsPageBlock",
                     "SettingsPageBlock"
                 ]
             ]
         ]
-    }
+    },
+    # Batch sync custom fields — auto-applied on bench migrate
+    {
+        "dt": "Custom Field",
+        "filters": [
+            ["fieldname", "like", "custom_shopreme%"]
+        ]
+    },
 ]
 
 
