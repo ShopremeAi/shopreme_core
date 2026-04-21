@@ -147,8 +147,8 @@ app_license = "agpl-3.0"
 
 doc_events = {
     "POS Invoice": {
-        "before_insert": "shopreme_core.shopreme_core.pos_invoice_hooks.before_insert",
-        "before_submit": "shopreme_core.shopreme_core.pos_invoice_hooks.before_submit",
+        "before_insert": "shopreme_core.pos_invoice_hooks.before_insert",
+        "before_submit": "shopreme_core.pos_invoice_hooks.before_submit",
     }
 }
 
@@ -175,7 +175,7 @@ doc_events = {
 
 scheduler_events = {
     "daily": [
-        "shopreme_core.shopreme_core.sync_cleanup.cleanup_old_sync_records"
+        "shopreme_core.sync_cleanup.cleanup_old_sync_records"
     ]
 }
 
@@ -193,7 +193,7 @@ scheduler_events = {
 
 override_whitelisted_methods = {
     "erpnext.selling.page.point_of_sale.point_of_sale.search_items": 
-        "shopreme_core.shopreme_core.pos_overrides.search_items",
+        "shopreme_core.pos_overrides.search_items",
 }
 #
 # each overriding function accepts a `data` argument;
@@ -305,7 +305,7 @@ fixtures = [
 
 
 # Runs once when the app is installed
-after_install = "shopreme.setup_utils.disable_standard_pos"
+after_install = "shopreme_core.setup_utils.disable_standard_pos"
 
 # Runs every time 'bench migrate' is executed (Highly Recommended)
-after_migrate = "shopreme.setup_utils.disable_standard_pos"
+after_migrate = "shopreme_core.setup_utils.disable_standard_pos"

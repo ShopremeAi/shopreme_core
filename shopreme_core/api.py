@@ -23,6 +23,6 @@ def receive_sync_batch(**kwargs):
     by the exact module path in the URL. The implementation lives in
     sync_batch_receiver.py to keep this file clean.
     """
-    from shopreme_core.shopreme_core.sync_batch_receiver import receive_sync_batch as _recv
+    from shopreme_core.sync_batch_receiver import receive_sync_batch as _recv
     return _recv(**kwargs)
 
