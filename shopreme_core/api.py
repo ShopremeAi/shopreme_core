@@ -26,3 +26,14 @@ def receive_sync_batch(**kwargs):
     from shopreme_core.sync_batch_receiver import receive_sync_batch as _recv
     return _recv(**kwargs)
 
+@frappe.whitelist()
+def get_tail_log():
+    try:
+        import os
+        log_path = os.path.join(frappe.utils.get_bench_path(), 'logs', 'frappe.log')
+        with open(log_path, 'r') as f:
+            lines = f.readlines()
+            return "\n".join(lines[-200:])
+    except Exception as e:
+        return str(e)
+

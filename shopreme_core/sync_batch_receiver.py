@@ -314,6 +314,8 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
             return self._classify_validation_error(operation, e)
         except Exception as e:
             frappe.db.rollback()
+            traceback_msg = frappe.get_traceback()
+            frappe.log_error(title=f"ShopremeSync POS Invoice Error: {operation.get('localId')}", message=traceback_msg)
             return {
                 "queueItemId": operation.get("queueItemId"),
                 "localId": operation.get("localId"),
@@ -339,6 +341,8 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
             "due_date": payload.get("due_date") or datetime.utcnow().strftime("%Y-%m-%d"),
             "company": payload.get("company"),
             "customer": payload.get("customer"),
+            "user": payload.get("user"),
+            "owner": payload.get("owner"),
             "currency": payload.get("currency"),
             "selling_price_list": payload.get("selling_price_list"),
             "set_warehouse": payload.get("set_warehouse"),
@@ -656,12 +660,14 @@ class POSOpeningEntryBatchProcessor(BaseBatchProcessor):
             
             opening = frappe.get_doc({
                 "doctype": "POS Opening Entry",
-                "period_start_date": payload.get("period_start_date"),
-                "period_end_date": payload.get("period_end_date"),
+                "period_start_date": payload.get("period_start_date").replace("T", " ")[:19] if payload.get("period_start_date") and "T" in payload.get("period_start_date") else payload.get("period_start_date"),
+                "period_end_date": payload.get("period_end_date").replace("T", " ")[:19] if payload.get("period_end_date") and "T" in payload.get("period_end_date") else payload.get("period_end_date"),
                 "status": "Open",
                 "company": payload.get("company"),
                 "pos_profile": payload.get("pos_profile"),
                 "pos_closing_entry": payload.get("pos_closing_entry"),
+                "user": payload.get("user") or user_email or frappe.session.user,
+                "owner": payload.get("owner") or user_email or frappe.session.user,
                 "custom_shopreme_offline_session_id": payload.get("custom_shopreme_offline_session_id"),
                 "custom_shopreme_terminal_id": terminal_id,
                 "custom_shopreme_sync_session": sync_session_id,
@@ -682,6 +688,8 @@ class POSOpeningEntryBatchProcessor(BaseBatchProcessor):
             
         except Exception as e:
             frappe.db.rollback()
+            traceback_msg = frappe.get_traceback()
+            frappe.log_error(title=f"ShopremeSync POS Opening Error: {operation.get('localId')}", message=traceback_msg)
             return {
                 "queueItemId": operation.get("queueItemId"),
                 "localId": operation.get("localId"),
@@ -751,7 +759,7 @@ class POSClosingEntryBatchProcessor(BaseBatchProcessor):
             closing_doc = {
                 "doctype": "POS Closing Entry",
                 "pos_opening_entry": opening_entry,
-                "period_end_date": payload.get("period_end_date") or datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"),
+                "period_end_date": payload.get("period_end_date").replace("T", " ")[:19] if payload.get("period_end_date") and "T" in payload.get("period_end_date") else (payload.get("period_end_date") or datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")),
                 "pos_profile": payload.get("pos_profile"),
                 "company": payload.get("company"),
                 "user": user_email or frappe.session.user,

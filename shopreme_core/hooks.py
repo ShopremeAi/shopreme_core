@@ -269,17 +269,24 @@ override_whitelisted_methods = {
 #    }
 #]
 
-#custom_fields = {
-#    "User": [
-#        {
-#            "fieldname": "custom_shopreme_pos_user",
-#            "label": "POS User",
-#            "fieldtype": "Check",
-#            "insert_after": "email",
-#            "module": "Shopreme Core"
-#        }
-#    ]
-#}
+custom_fields = {
+    "User": [
+        {
+            "fieldname": "custom_shopreme_pos_user",
+            "label": "POS User",
+            "fieldtype": "Check",
+            "insert_after": "email",
+            "module": "Shopreme Core"
+        },
+        {
+            "fieldname": "custom_shopreme_pos_pin",
+            "label": "POS PIN",
+            "fieldtype": "Data",
+            "insert_after": "custom_shopreme_pos_user",
+            "module": "Shopreme Core"
+        }
+    ]
+}
 fixtures = [
     {
         "dt": "Custom HTML Block",
