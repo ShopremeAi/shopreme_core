@@ -8,7 +8,7 @@ app_license = "agpl-3.0"
 # Apps
 # ------------------
 
-# required_apps = []
+required_apps = ["erpnext"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -269,24 +269,10 @@ override_whitelisted_methods = {
 #    }
 #]
 
-custom_fields = {
-    "User": [
-        {
-            "fieldname": "custom_shopreme_pos_user",
-            "label": "POS User",
-            "fieldtype": "Check",
-            "insert_after": "email",
-            "module": "Shopreme Core"
-        },
-        {
-            "fieldname": "custom_shopreme_pos_pin",
-            "label": "POS PIN",
-            "fieldtype": "Data",
-            "insert_after": "custom_shopreme_pos_user",
-            "module": "Shopreme Core"
-        }
-    ]
-}
+# NOTE: Frappe v15 has no `custom_fields` hook, so a top-level `custom_fields`
+# dict here is silently ignored. The User POS fields are created by
+# shopreme_core.setup_utils.create_pos_user_fields (see after_install / after_migrate).
+
 fixtures = [
     {
         "dt": "Custom HTML Block",
@@ -312,7 +298,13 @@ fixtures = [
 
 
 # Runs once when the app is installed
-after_install = "shopreme_core.setup_utils.disable_standard_pos"
+after_install = [
+    "shopreme_core.setup_utils.create_pos_user_fields",
+    "shopreme_core.setup_utils.disable_standard_pos",
+]
 
 # Runs every time 'bench migrate' is executed (Highly Recommended)
-after_migrate = "shopreme_core.setup_utils.disable_standard_pos"
+after_migrate = [
+    "shopreme_core.setup_utils.create_pos_user_fields",
+    "shopreme_core.setup_utils.disable_standard_pos",
+]
