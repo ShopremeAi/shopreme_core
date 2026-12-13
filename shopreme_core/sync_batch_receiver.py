@@ -248,14 +248,18 @@ class BaseBatchProcessor:
     
     def set_user_context(self, user_email):
         """Set the user context for document creation."""
-        if user_email:
-            user = frappe.db.get_value("User", user_email, "name")
-            if user:
-                frappe.set_user(user)
+        self.caller = frappe.session.user
+        user = frappe.db.get_value("User", user_email, "name") if user_email else None
+        if user and user != self.caller:
+            # Only a System Manager may sync records made by someone else
+            if "System Manager" not in frappe.get_roles(self.caller):
+                frappe.throw(f"{self.caller} may not sync records of another user", frappe.PermissionError)
+            frappe.set_user(user)
     
     def reset_user_context(self):
-        """Reset to Administrator context."""
-        frappe.set_user("Administrator")
+        """Go back to the user who made the request."""
+        if frappe.session.user != self.caller:
+            frappe.set_user(self.caller)
     
     def check_bin_availability(self, item_code, warehouse, required_qty):
         """
@@ -334,15 +338,14 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
             "doctype": "POS Invoice",
             "is_pos": 1,
             "update_stock": 1,
-            "docstatus": 1,  # Auto-submit
             "offline_sync": 1,  # ERPNext v15 built-in flag for offline POS submissions
+            "set_posting_time": 1,  # Keep the time of the sale, not of the sync
             "posting_date": payload.get("posting_date") or datetime.utcnow().strftime("%Y-%m-%d"),
             "posting_time": payload.get("posting_time") or datetime.utcnow().strftime("%H:%M:%S"),
             "due_date": payload.get("due_date") or datetime.utcnow().strftime("%Y-%m-%d"),
             "company": payload.get("company"),
             "customer": payload.get("customer"),
             "user": payload.get("user"),
-            "owner": payload.get("owner"),
             "currency": payload.get("currency"),
             "selling_price_list": payload.get("selling_price_list"),
             "set_warehouse": payload.get("set_warehouse"),
@@ -525,11 +528,12 @@ class POSInvoiceReturnBatchProcessor(BaseBatchProcessor):
             "doctype": "POS Invoice",
             "is_pos": 1,
             "update_stock": 1,
-            "docstatus": 1,
             "is_return": 1,
             "return_against": return_against,
             "offline_sync": 1,  # ERPNext v15 built-in flag for offline POS submissions
+            "set_posting_time": 1,  # Keep the time of the refund, not of the sync
             "posting_date": payload.get("posting_date") or datetime.utcnow().strftime("%Y-%m-%d"),
+            "posting_time": payload.get("posting_time") or datetime.utcnow().strftime("%H:%M:%S"),
             "company": payload.get("company"),
             "customer": payload.get("customer"),
             "currency": payload.get("currency"),

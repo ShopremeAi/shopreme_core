@@ -28,6 +28,7 @@ def receive_sync_batch(**kwargs):
 
 @frappe.whitelist()
 def get_tail_log():
+    frappe.only_for("System Manager")
     try:
         import os
         log_path = os.path.join(frappe.utils.get_bench_path(), 'logs', 'frappe.log')
