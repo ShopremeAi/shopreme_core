@@ -145,6 +145,10 @@ required_apps = ["erpnext"]
 # 	}
 # }
 
+override_doctype_class = {
+    "POS Invoice": "shopreme_core.till_pos_invoice.TillPOSInvoice",
+}
+
 doc_events = {
     "POS Invoice": {
         "before_insert": "shopreme_core.pos_invoice_hooks.before_insert",

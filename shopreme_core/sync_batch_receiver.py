@@ -261,6 +261,21 @@ class BaseBatchProcessor:
         if frappe.session.user != self.caller:
             frappe.set_user(self.caller)
     
+    def _tax_rows(self, taxes, company):
+        """Tax rows of an invoice. The amounts are worked out by the invoice itself."""
+        cost_center = frappe.get_cached_value("Company", company, "cost_center") if company else None
+        return [
+            {
+                "charge_type": tax.get("charge_type") or "On Net Total",
+                "account_head": tax.get("account_head"),
+                "description": tax.get("description") or tax.get("account_head"),
+                "rate": tax.get("rate"),
+                "included_in_print_rate": tax.get("included_in_print_rate") or 0,
+                "cost_center": cost_center,
+            }
+            for tax in taxes or []
+        ]
+
     def check_bin_availability(self, item_code, warehouse, required_qty):
         """
         Check Bin table for real-time stock availability.
@@ -381,6 +396,8 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
                 }
                 for p in payments
             ] if payments else [],
+            "taxes_and_charges": payload.get("taxes_and_charges"),
+            "taxes": self._tax_rows(payload.get("taxes"), payload.get("company")),
         }
         
         # Add sales team if present
@@ -545,6 +562,16 @@ class POSInvoiceReturnBatchProcessor(BaseBatchProcessor):
             "custom_shopreme_offline_pos_transaction_id": payload.get("custom_shopreme_offline_pos_transaction_id"),
             "items": negated_items,
             "payments": negated_payments,
+            # The tax of the original sale, which may differ from today's
+            "taxes": self._tax_rows(
+                frappe.get_all(
+                    "Sales Taxes and Charges",
+                    filters={"parent": return_against, "parenttype": "POS Invoice"},
+                    fields=["charge_type", "account_head", "description", "rate", "included_in_print_rate"],
+                    order_by="idx",
+                ) if return_against else [],
+                payload.get("company"),
+            ),
         }
 
 
