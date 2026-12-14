@@ -339,6 +339,7 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
             "is_pos": 1,
             "update_stock": 1,
             "offline_sync": 1,  # ERPNext v15 built-in flag for offline POS submissions
+            "ignore_pricing_rule": 1,  # The till has already applied promotions
             "set_posting_time": 1,  # Keep the time of the sale, not of the sync
             "posting_date": payload.get("posting_date") or datetime.utcnow().strftime("%Y-%m-%d"),
             "posting_time": payload.get("posting_time") or datetime.utcnow().strftime("%H:%M:%S"),
@@ -531,6 +532,7 @@ class POSInvoiceReturnBatchProcessor(BaseBatchProcessor):
             "is_return": 1,
             "return_against": return_against,
             "offline_sync": 1,  # ERPNext v15 built-in flag for offline POS submissions
+            "ignore_pricing_rule": 1,  # The till has already applied promotions
             "set_posting_time": 1,  # Keep the time of the refund, not of the sync
             "posting_date": payload.get("posting_date") or datetime.utcnow().strftime("%Y-%m-%d"),
             "posting_time": payload.get("posting_time") or datetime.utcnow().strftime("%H:%M:%S"),
