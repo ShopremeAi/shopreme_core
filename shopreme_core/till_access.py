@@ -124,6 +124,7 @@ def begin_record(cashier, payload=None):
         frappe.flags.ignore_party_validation = True
         frappe.local.shopreme_flags_set = True
     if item_disabled or closing:
+        _allow_disabled_items_when_asked()
         frappe.flags.shopreme_allow_disabled_items = True
         frappe.local.shopreme_flags_set = True
     return user.name
@@ -142,27 +143,37 @@ def end_record():
 # Disabled customers and items on sales a till already made
 # ---------------------------------------------------------------------------
 
+ITEM_CHECK_MODULES = ("erpnext.stock.doctype.item.item", "erpnext.stock.get_item_details")
+
+
 def _allow_disabled_items_when_asked():
-    """The platform refuses a disabled item in get_item_details, with no setting to
+    """The platform refuses a disabled item in validate_end_of_life, with no setting to
     skip it. Skip only the 'disabled' part, and only while
     frappe.flags.shopreme_allow_disabled_items is set for a till's record.
-    End of life and every other check stay as they are."""
-    import erpnext.stock.get_item_details as item_details
+    End of life and every other check stay as they are.
 
-    original = item_details.validate_end_of_life
-    if getattr(original, "_shopreme", False):
-        return
+    Installed only when a till record needs it, never when this module loads, and
+    it never raises: if the platform moves the function, such a sale is simply
+    refused as before, and the error log says why.
+    """
+    import importlib
 
-    def validate_end_of_life(item_code, end_of_life=None, disabled=None):
-        if frappe.flags.get("shopreme_allow_disabled_items"):
-            disabled = None
-        return original(item_code, end_of_life, disabled)
+    for module_name in ITEM_CHECK_MODULES:
+        try:
+            module = importlib.import_module(module_name)
+            original = getattr(module, "validate_end_of_life", None)
+            if original is None or getattr(original, "_shopreme", False):
+                continue
 
-    validate_end_of_life._shopreme = True
-    item_details.validate_end_of_life = validate_end_of_life
+            def validate_end_of_life(item_code, end_of_life=None, disabled=None, _original=original):
+                if frappe.flags.get("shopreme_allow_disabled_items"):
+                    disabled = None
+                return _original(item_code, end_of_life, disabled)
 
-
-_allow_disabled_items_when_asked()
+            validate_end_of_life._shopreme = True
+            module.validate_end_of_life = validate_end_of_life
+        except Exception:
+            frappe.log_error(frappe.get_traceback(), "Shopreme till: could not allow disabled items")
 
 
 def consolidated_invoice_from_tills(doc, method=None):
@@ -171,6 +182,8 @@ def consolidated_invoice_from_tills(doc, method=None):
     there too, but only when a till already sent a marked sale for it."""
     if not (doc.get("is_consolidated") or doc.flags.get("is_consolidated")):
         return
+    if not frappe.get_meta("POS Invoice").has_field("custom_shopreme_item_disabled"):
+        return  # fields not created yet (before the first migrate)
     open_marked = {"customer": doc.customer, "consolidated_invoice": ["is", "not set"], "docstatus": 1}
     if frappe.db.get_value("Customer", doc.customer, "disabled") and frappe.db.exists(
         "POS Invoice", {**open_marked, "custom_shopreme_customer_disabled": 1}
@@ -178,6 +191,7 @@ def consolidated_invoice_from_tills(doc, method=None):
         frappe.flags.ignore_party_validation = True
         frappe.flags.shopreme_reset_after_submit = True
     if frappe.db.exists("POS Invoice", {**open_marked, "custom_shopreme_item_disabled": 1}):
+        _allow_disabled_items_when_asked()
         frappe.flags.shopreme_allow_disabled_items = True
         frappe.flags.shopreme_reset_after_submit = True
 
