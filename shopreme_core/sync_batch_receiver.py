@@ -16,6 +16,8 @@ import json
 from datetime import datetime
 from typing import Any
 
+from shopreme_core import till_access
+
 
 @frappe.whitelist()
 def receive_sync_batch(**kwargs):
@@ -62,6 +64,11 @@ def receive_sync_batch(**kwargs):
         timestamp = data.get("timestamp")
         vector_clock = data.get("vectorClock", "")
         
+        till = till_access.current_till()
+        if till:
+            # A linked till is known by its key, whatever it writes in the batch.
+            terminal_id = till.name
+
         if not batch_id or not terminal_id or not batches:
             frappe.throw("Missing required fields: batchId, terminalId, or batches")
         
@@ -246,9 +253,13 @@ class BaseBatchProcessor:
         """Extract user email from operation for authentication context."""
         return operation.get("userEmail")
     
-    def set_user_context(self, user_email):
+    def set_user_context(self, user_email, payload=None):
         """Set the user context for document creation."""
         self.caller = frappe.session.user
+        if till_access.current_till():
+            # A till's records are created by the till account and owned by the cashier.
+            till_access.begin_record(user_email, payload)
+            return
         user = frappe.db.get_value("User", user_email, "name") if user_email else None
         if user and user != self.caller:
             # Only a System Manager may sync records made by someone else
@@ -258,6 +269,7 @@ class BaseBatchProcessor:
     
     def reset_user_context(self):
         """Go back to the user who made the request."""
+        till_access.end_record()
         if frappe.session.user != self.caller:
             frappe.set_user(self.caller)
     
@@ -302,7 +314,7 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
     
     def process_operation(self, operation, sync_session_id, terminal_id):
         user_email = self.get_user_email(operation)
-        self.set_user_context(user_email)
+        self.set_user_context(user_email, operation.get("payload"))
         
         try:
             payload = operation.get("payload", {})
@@ -471,7 +483,7 @@ class POSInvoiceReturnBatchProcessor(BaseBatchProcessor):
     
     def process_operation(self, operation, sync_session_id, terminal_id):
         user_email = self.get_user_email(operation)
-        self.set_user_context(user_email)
+        self.set_user_context(user_email, operation.get("payload"))
         
         try:
             payload = operation.get("payload", {})
@@ -580,7 +592,7 @@ class StockReservationBatchProcessor(BaseBatchProcessor):
     
     def process_operation(self, operation, sync_session_id, terminal_id):
         user_email = self.get_user_email(operation)
-        self.set_user_context(user_email)
+        self.set_user_context(user_email, operation.get("payload"))
         
         try:
             payload = operation.get("payload", {})
@@ -639,7 +651,7 @@ class JournalEntryBatchProcessor(BaseBatchProcessor):
     
     def process_operation(self, operation, sync_session_id, terminal_id):
         user_email = self.get_user_email(operation)
-        self.set_user_context(user_email)
+        self.set_user_context(user_email, operation.get("payload"))
         
         try:
             payload = operation.get("payload", {})
@@ -685,7 +697,7 @@ class POSOpeningEntryBatchProcessor(BaseBatchProcessor):
     
     def process_operation(self, operation, sync_session_id, terminal_id):
         user_email = self.get_user_email(operation)
-        self.set_user_context(user_email)
+        self.set_user_context(user_email, operation.get("payload"))
         
         try:
             payload = operation.get("payload", {})
@@ -746,7 +758,7 @@ class POSClosingEntryBatchProcessor(BaseBatchProcessor):
 
     def process_operation(self, operation, sync_session_id, terminal_id):
         user_email = self.get_user_email(operation)
-        self.set_user_context(user_email)
+        self.set_user_context(user_email, operation.get("payload"))
 
         try:
             payload = operation.get("payload", {})
@@ -822,6 +834,13 @@ class POSClosingEntryBatchProcessor(BaseBatchProcessor):
                     {"pos_invoice": inv} for inv in pos_invoices if isinstance(inv, str)
                 ]
 
+            if till_access.current_till() and not closing_doc.get("pos_transactions"):
+                # A till cannot list invoices on the Backend: the shift's own sales are found here.
+                closing_doc["pos_transactions"] = [
+                    {"pos_invoice": name}
+                    for name in till_access.shift_invoices(opening_entry, closing_doc["user"], closing_doc["period_end_date"])
+                ]
+
             closing = frappe.get_doc(closing_doc)
             closing.insert(ignore_permissions=True)
             closing.submit()
@@ -857,7 +876,7 @@ class CustomerBatchProcessor(BaseBatchProcessor):
     
     def process_operation(self, operation, sync_session_id, terminal_id):
         user_email = self.get_user_email(operation)
-        self.set_user_context(user_email)
+        self.set_user_context(user_email, operation.get("payload"))
         
         try:
             payload = operation.get("payload", {})

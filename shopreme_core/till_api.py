@@ -1,0 +1,121 @@
+"""
+The Shopreme till contract: the only functions a till key can call.
+
+Names and data are Shopreme's own. Turning them into the platform's documents
+happens behind these functions, so a till never needs to know the platform.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import cint, get_datetime, now_datetime
+
+from shopreme_core.till_access import (
+    TILL_DOCTYPE, TILL_MANAGER_ROLE, TILL_USER, current_till, new_keys,
+)
+
+
+# ---------------------------------------------------------------------------
+# Linking (called by a person during the till's setup, not with a till key)
+# ---------------------------------------------------------------------------
+
+@frappe.whitelist(methods=["POST"])
+def link_till(pos_profile, device_id, device_name=None, platform=None, app_version=None, replace=0):
+    """Link this till to a POS Profile and give it its own key.
+
+    Needs the role Shopreme Till Manager (or System Manager). The person's
+    login is used only for this call; the till keeps only its own key.
+    The key and secret are returned once and never shown again.
+    """
+    frappe.only_for([TILL_MANAGER_ROLE, "System Manager"])
+    if frappe.session.user == TILL_USER:
+        frappe.throw(_("A till cannot link itself."), frappe.PermissionError)
+    if not device_id:
+        frappe.throw(_("Device ID is missing."))
+
+    profile = frappe.db.get_value("POS Profile", pos_profile, ["name", "disabled", "company"], as_dict=True)
+    if not profile:
+        frappe.throw(_("POS Profile {0} does not exist.").format(pos_profile))
+    if profile.disabled:
+        frappe.throw(_("POS Profile {0} is disabled.").format(pos_profile))
+
+    other = frappe.db.get_value(TILL_DOCTYPE, {"pos_profile": pos_profile, "device_id": ["!=", device_id]}, ["name", "enabled"], as_dict=True)
+    if other:
+        if other.enabled and not cint(replace):
+            frappe.throw(_("POS Profile {0} is already used by till {1}.").format(pos_profile, other.name))
+        # Replacing a till: the old one is blocked and frees the POS Profile.
+        old = frappe.get_doc(TILL_DOCTYPE, other.name)
+        old.enabled = 0
+        old.pos_profile = None
+        old.flags.ignore_mandatory = True
+        old.save(ignore_permissions=True)
+
+    if frappe.db.exists(TILL_DOCTYPE, device_id):
+        till = frappe.get_doc(TILL_DOCTYPE, device_id)
+    else:
+        till = frappe.new_doc(TILL_DOCTYPE)
+        till.device_id = device_id
+
+    till.update({
+        "pos_profile": pos_profile,
+        "device_name": device_name,
+        "platform": platform,
+        "app_version": app_version,
+        "enabled": 1,
+        "user": TILL_USER,
+        "linked_by": frappe.session.user,
+        "linked_on": now_datetime(),
+    })
+    api_key, api_secret = new_keys(till)
+    till.save(ignore_permissions=True)
+
+    # Kept for tills of the previous version, which read this field.
+    frappe.db.set_value("POS Profile", pos_profile, "custom_shopreme_bound_device_id", device_id)
+    frappe.db.commit()
+    return {
+        "till": till.name,
+        "api_key": api_key,
+        "api_secret": api_secret,
+        "pos_profile": pos_profile,
+        "company": profile.company,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Called by a till with its own key
+# ---------------------------------------------------------------------------
+
+@frappe.whitelist(methods=["GET", "POST"])
+def whoami():
+    """Is this till linked and enabled? Also the till's 'are you there' check."""
+    till = current_till(required=True)
+    _touch(till.name)
+    return {"till": till.name, "pos_profile": till.pos_profile, "company": till.company}
+
+
+@frappe.whitelist(methods=["POST"])
+def report_status(pending=0, failed=0, oldest_unsent=None, app_version=None):
+    """The till's own sync state, shown as columns of the Shopreme Till list."""
+    till = current_till(required=True)
+    values = {
+        "last_contact": now_datetime(),
+        "pending": max(cint(pending), 0),
+        "failed": max(cint(failed), 0),
+        "oldest_unsent": get_datetime(oldest_unsent) if oldest_unsent else None,
+    }
+    if app_version:
+        values["app_version"] = str(app_version)[:40]
+    frappe.db.set_value(TILL_DOCTYPE, till.name, values, update_modified=False)
+    return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def send_records(**kwargs):
+    """Receive a batch of records from the till (sales, refunds, shifts, customers)."""
+    till = current_till(required=True)
+    _touch(till.name)
+    from shopreme_core.sync_batch_receiver import receive_sync_batch
+    return receive_sync_batch(**kwargs)
+
+
+def _touch(till_name):
+    frappe.db.set_value(TILL_DOCTYPE, till_name, "last_contact", now_datetime(), update_modified=False)

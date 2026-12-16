@@ -1,0 +1,203 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:device_id",
+ "creation": "2026-12-16 12:00:00.000000",
+ "description": "One record per Shopreme POS till. The till syncs with its own key; cashiers are recorded on each document, never used to log in.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "pos_profile",
+  "company",
+  "column_break_main",
+  "device_id",
+  "device_name",
+  "platform",
+  "section_status",
+  "last_contact",
+  "pending",
+  "failed",
+  "column_break_status",
+  "oldest_unsent",
+  "app_version",
+  "section_link",
+  "linked_by",
+  "linked_on",
+  "column_break_link",
+  "user",
+  "api_key",
+  "api_secret"
+ ],
+ "fields": [
+  {
+   "default": "1",
+   "description": "Untick to block this till at once. Other tills and cashiers are not affected.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "pos_profile",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "POS Profile",
+   "options": "POS Profile",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fetch_from": "pos_profile.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "device_id",
+   "fieldtype": "Data",
+   "label": "Device ID",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "device_name",
+   "fieldtype": "Data",
+   "label": "Device Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "platform",
+   "fieldtype": "Data",
+   "label": "Platform",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_status",
+   "fieldtype": "Section Break",
+   "label": "Sync Status (as reported by the till)"
+  },
+  {
+   "fieldname": "last_contact",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Last Contact",
+   "read_only": 1
+  },
+  {
+   "description": "Records waiting on the till to be sent",
+   "fieldname": "pending",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Pending",
+   "read_only": 1
+  },
+  {
+   "description": "Records on the till that need a person",
+   "fieldname": "failed",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Failed / Conflict",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "oldest_unsent",
+   "fieldtype": "Datetime",
+   "label": "Oldest Unsent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "app_version",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "App Version",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_link",
+   "fieldtype": "Section Break",
+   "label": "Link and Key"
+  },
+  {
+   "fieldname": "linked_by",
+   "fieldtype": "Link",
+   "label": "Linked By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "linked_on",
+   "fieldtype": "Datetime",
+   "label": "Linked On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_link",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The technical account every till request runs as",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "Runs As",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Data",
+   "label": "API Key",
+   "no_copy": 1,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "api_secret",
+   "fieldtype": "Password",
+   "hidden": 1,
+   "label": "API Secret",
+   "no_copy": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-16 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "shopreme_core_app",
+ "name": "Shopreme Till",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "last_contact",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "pos_profile",
+ "track_changes": 1
+}

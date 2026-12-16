@@ -26,6 +26,88 @@ POS_USER_CUSTOM_FIELDS = {
 }
 
 
+TILL_MARK_FIELDS = [
+    {
+        "fieldname": "custom_shopreme_till",
+        "label": "Shopreme Till",
+        "fieldtype": "Link",
+        "options": "Shopreme Till",
+        "read_only": 1,
+        "no_copy": 1,
+        "insert_after": "pos_profile",
+        "module": MODULE,
+    },
+    {
+        "fieldname": "custom_shopreme_cashier_disabled",
+        "label": "Cashier Was Disabled",
+        "description": "Sent by a till after this cashier was disabled. Accepted, because the goods and money had already moved.",
+        "fieldtype": "Check",
+        "read_only": 1,
+        "no_copy": 1,
+        "in_standard_filter": 1,
+        "insert_after": "custom_shopreme_till",
+        "module": MODULE,
+    },
+    {
+        "fieldname": "custom_shopreme_profile_disabled",
+        "label": "POS Profile Was Disabled",
+        "description": "Sent by a till after its POS Profile was disabled. Accepted, because the goods and money had already moved.",
+        "fieldtype": "Check",
+        "read_only": 1,
+        "no_copy": 1,
+        "in_standard_filter": 1,
+        "insert_after": "custom_shopreme_cashier_disabled",
+        "module": MODULE,
+    },
+]
+
+
+def create_till_access():
+    """Role, technical account, permissions and fields for till access.
+
+    Runs on after_install and after_migrate, so it must be idempotent.
+    See shopreme_core/till_access.py.
+    """
+    from frappe.permissions import add_permission, update_permission_property
+    from shopreme_core.till_access import TILL_DOCTYPE, TILL_MANAGER_ROLE, TILL_USER, TILL_USER_ROLES
+
+    if not frappe.db.exists("Role", TILL_MANAGER_ROLE):
+        frappe.get_doc({"doctype": "Role", "role_name": TILL_MANAGER_ROLE, "desk_access": 1}).insert(ignore_permissions=True)
+
+    # Managers see and block tills on Desk. Tills are only created by linking.
+    if not frappe.db.exists("Custom DocPerm", {"parent": TILL_DOCTYPE, "role": TILL_MANAGER_ROLE}):
+        add_permission(TILL_DOCTYPE, TILL_MANAGER_ROLE, 0)
+        for prop in ("write", "report", "export", "print"):
+            update_permission_property(TILL_DOCTYPE, TILL_MANAGER_ROLE, 0, prop, 1)
+
+    # The one account every till request runs as. It has no password, so nobody
+    # can log in with it; its requests can only reach till functions (till_access.guard_till_session).
+    if not frappe.db.exists("User", TILL_USER):
+        user = frappe.get_doc({
+            "doctype": "User",
+            "email": TILL_USER,
+            "first_name": "Shopreme",
+            "last_name": "Tills",
+            "user_type": "System User",
+            "send_welcome_email": 0,
+            "enabled": 1,
+        })
+        user.flags.no_welcome_mail = True
+        user.insert(ignore_permissions=True)
+    # Disabling this account on Desk stops every till: that choice is left alone here.
+    user = frappe.get_doc("User", TILL_USER)
+    have = {r.role for r in user.roles}
+    missing = [role for role in TILL_USER_ROLES if role not in have and frappe.db.exists("Role", role)]
+    if missing:
+        user.add_roles(*missing)
+
+    create_custom_fields({
+        "POS Invoice": TILL_MARK_FIELDS,
+        "POS Opening Entry": TILL_MARK_FIELDS,
+        "POS Closing Entry": TILL_MARK_FIELDS,
+    }, update=True)
+
+
 def create_pos_user_fields():
     """
     Create the Shopreme POS custom fields on User.

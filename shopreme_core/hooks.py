@@ -147,9 +147,19 @@ required_apps = ["erpnext"]
 
 override_doctype_class = {
     "POS Invoice": "shopreme_core.till_pos_invoice.TillPOSInvoice",
+    "POS Opening Entry": "shopreme_core.till_pos_opening_entry.TillPOSOpeningEntry",
 }
 
+# Till access: a till key may only call shopreme_core.till_api (see till_access.py).
+auth_hooks = [
+    "shopreme_core.till_access.guard_till_session",
+]
+
 doc_events = {
+    "*": {
+        # Records a till sends belong to the cashier who made them, and carry the till.
+        "before_insert": "shopreme_core.till_access.set_owner_and_marks",
+    },
     "POS Invoice": {
         "before_insert": "shopreme_core.pos_invoice_hooks.before_insert",
         "before_submit": "shopreme_core.pos_invoice_hooks.before_submit",
@@ -305,10 +315,12 @@ fixtures = [
 after_install = [
     "shopreme_core.setup_utils.create_pos_user_fields",
     "shopreme_core.setup_utils.disable_standard_pos",
+    "shopreme_core.setup_utils.create_till_access",
 ]
 
 # Runs every time 'bench migrate' is executed (Highly Recommended)
 after_migrate = [
     "shopreme_core.setup_utils.create_pos_user_fields",
     "shopreme_core.setup_utils.disable_standard_pos",
+    "shopreme_core.setup_utils.create_till_access",
 ]
