@@ -167,7 +167,12 @@ def _allow_disabled_items_when_asked():
 
             def validate_end_of_life(item_code, end_of_life=None, disabled=None, _original=original):
                 if frappe.flags.get("shopreme_allow_disabled_items"):
-                    disabled = None
+                    # The platform reads both values again when either is missing, so
+                    # give it both: the real end of life ("0000-00-00" means none) and
+                    # "not disabled". The end-of-life check still runs as before.
+                    if not end_of_life:
+                        end_of_life = frappe.db.get_value("Item", item_code, "end_of_life")
+                    return _original(item_code, end_of_life or "0000-00-00", 0)
                 return _original(item_code, end_of_life, disabled)
 
             validate_end_of_life._shopreme = True
