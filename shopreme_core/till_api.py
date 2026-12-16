@@ -7,6 +7,7 @@ happens behind these functions, so a till never needs to know the platform.
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, get_datetime, now_datetime
 
 from shopreme_core.till_access import (
@@ -115,6 +116,40 @@ def send_records(**kwargs):
     _touch(till.name)
     from shopreme_core.sync_batch_receiver import receive_sync_batch
     return receive_sync_batch(**kwargs)
+
+
+@frappe.whitelist(methods=["POST"])
+def bridge(method="GET", path=None, body=None, cashier=None):
+    """The till's older requests, carried by the till key (see till_bridge.py)."""
+    from shopreme_core.till_bridge import handle
+    return handle(method, path, body, cashier)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60)
+def check_cashier(usr, pwd):
+    """Is this the cashier's password? Asked by a till, with its own key.
+
+    The cashier is not logged in on the Backend and gets no keys: the till only
+    learns that the password is right and who the person is. Refused for anyone
+    who is disabled or not a POS user.
+    """
+    from frappe.utils.password import check_password
+
+    current_till(required=True)
+    name = frappe.db.get_value("User", {"name": usr}) or frappe.db.get_value("User", {"username": usr}) \
+        or frappe.db.get_value("User", {"email": usr}) or frappe.db.get_value("User", {"mobile_no": usr})
+    user = frappe.db.get_value(
+        "User", name, ["name", "full_name", "email", "username", "enabled", "custom_shopreme_pos_user"], as_dict=True
+    ) if name else None
+    wrong = _("Invalid username or password")
+    if not user or not user.enabled or not user.custom_shopreme_pos_user:
+        frappe.throw(wrong, frappe.AuthenticationError)
+    try:
+        check_password(user.name, pwd, delete_tracker_cache=False)
+    except frappe.AuthenticationError:
+        frappe.throw(wrong, frappe.AuthenticationError)
+    return {"name": user.name, "full_name": user.full_name, "email": user.email, "username": user.username}
 
 
 def _touch(till_name):

@@ -222,6 +222,11 @@ def set_owner_and_marks(doc, method=None):
                 doc.set(field, value)
 
 
+def current_owner():
+    """The cashier a till's record is being saved for (set by begin_record)."""
+    return getattr(frappe.local, "shopreme_owner", None)
+
+
 def from_till():
     return frappe.session.user == TILL_USER and bool(getattr(frappe.local, "shopreme_owner", None))
 
