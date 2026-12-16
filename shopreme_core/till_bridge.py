@@ -36,7 +36,7 @@ OWN = {"POS Invoice", "POS Opening Entry", "POS Closing Entry", "Sales Invoice"}
 WRITE = {"Customer", "Contact", "Address", "POS Closing Entry"}
 # Users: never more than this.
 USER_FIELDS = ["name", "full_name", "email", "enabled", "username", "creation", "modified",
-               "custom_shopreme_pos_user", "role_profile_name", "first_name", "last_name"]
+               "custom_shopreme_pos_user", "role_profile_name", "first_name", "last_name", "language"]
 
 
 def handle(method, path, body=None, cashier=None):
