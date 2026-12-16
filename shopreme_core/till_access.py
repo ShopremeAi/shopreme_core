@@ -103,18 +103,91 @@ def begin_record(cashier, payload=None):
     profile = (payload or {}).get("pos_profile")
     if profile and profile != till.pos_profile:
         frappe.throw(_("This till is linked to POS Profile {0}, not {1}.").format(till.pos_profile, profile))
+    payload = payload or {}
+    customer = payload.get("customer")
+    customer_disabled = bool(customer and frappe.db.get_value("Customer", customer, "disabled"))
+    item_codes = [row.get("item_code") for row in payload.get("items") or [] if row.get("item_code")]
+    item_disabled = bool(item_codes and frappe.get_all("Item", filters={"name": ["in", item_codes], "disabled": 1}, limit=1))
+    closing = bool(payload.get("pos_opening_entry"))
+
     frappe.local.shopreme_owner = user.name
     frappe.local.shopreme_marks = {
         "custom_shopreme_till": till.name,
         "custom_shopreme_cashier_disabled": 0 if user.enabled else 1,
         "custom_shopreme_profile_disabled": 1 if frappe.db.get_value("POS Profile", till.pos_profile, "disabled") else 0,
+        "custom_shopreme_customer_disabled": 1 if customer_disabled else 0,
+        "custom_shopreme_item_disabled": 1 if item_disabled else 0,
     }
+    # The sale already happened: a customer or item disabled since then does not stop it.
+    # A closing turns the shift's sales into invoices, so it needs the same.
+    if customer_disabled or closing:
+        frappe.flags.ignore_party_validation = True
+        frappe.local.shopreme_flags_set = True
+    if item_disabled or closing:
+        frappe.flags.shopreme_allow_disabled_items = True
+        frappe.local.shopreme_flags_set = True
     return user.name
 
 
 def end_record():
     frappe.local.shopreme_owner = None
     frappe.local.shopreme_marks = None
+    if getattr(frappe.local, "shopreme_flags_set", False):
+        frappe.flags.ignore_party_validation = False
+        frappe.flags.shopreme_allow_disabled_items = False
+        frappe.local.shopreme_flags_set = False
+
+
+# ---------------------------------------------------------------------------
+# Disabled customers and items on sales a till already made
+# ---------------------------------------------------------------------------
+
+def _allow_disabled_items_when_asked():
+    """The platform refuses a disabled item in get_item_details, with no setting to
+    skip it. Skip only the 'disabled' part, and only while
+    frappe.flags.shopreme_allow_disabled_items is set for a till's record.
+    End of life and every other check stay as they are."""
+    import erpnext.stock.get_item_details as item_details
+
+    original = item_details.validate_end_of_life
+    if getattr(original, "_shopreme", False):
+        return
+
+    def validate_end_of_life(item_code, end_of_life=None, disabled=None):
+        if frappe.flags.get("shopreme_allow_disabled_items"):
+            disabled = None
+        return original(item_code, end_of_life, disabled)
+
+    validate_end_of_life._shopreme = True
+    item_details.validate_end_of_life = validate_end_of_life
+
+
+_allow_disabled_items_when_asked()
+
+
+def consolidated_invoice_from_tills(doc, method=None):
+    """Sales Invoice before_validate. A closing with many sales makes its invoices in a
+    background job, outside the till's request: allow the disabled customer or item
+    there too, but only when a till already sent a marked sale for it."""
+    if not (doc.get("is_consolidated") or doc.flags.get("is_consolidated")):
+        return
+    open_marked = {"customer": doc.customer, "consolidated_invoice": ["is", "not set"], "docstatus": 1}
+    if frappe.db.get_value("Customer", doc.customer, "disabled") and frappe.db.exists(
+        "POS Invoice", {**open_marked, "custom_shopreme_customer_disabled": 1}
+    ):
+        frappe.flags.ignore_party_validation = True
+        frappe.flags.shopreme_reset_after_submit = True
+    if frappe.db.exists("POS Invoice", {**open_marked, "custom_shopreme_item_disabled": 1}):
+        frappe.flags.shopreme_allow_disabled_items = True
+        frappe.flags.shopreme_reset_after_submit = True
+
+
+def consolidated_invoice_done(doc, method=None):
+    """Sales Invoice on_submit: the ledger entries are made, so the checks apply again."""
+    if frappe.flags.get("shopreme_reset_after_submit"):
+        frappe.flags.ignore_party_validation = False
+        frappe.flags.shopreme_allow_disabled_items = False
+        frappe.flags.shopreme_reset_after_submit = False
 
 
 def set_owner_and_marks(doc, method=None):

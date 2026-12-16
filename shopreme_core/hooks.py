@@ -160,6 +160,11 @@ doc_events = {
         # Records a till sends belong to the cashier who made them, and carry the till.
         "before_insert": "shopreme_core.till_access.set_owner_and_marks",
     },
+    "Sales Invoice": {
+        # Invoices made when a till's shift closes, also in a background job.
+        "before_validate": "shopreme_core.till_access.consolidated_invoice_from_tills",
+        "on_submit": "shopreme_core.till_access.consolidated_invoice_done",
+    },
     "POS Invoice": {
         "before_insert": "shopreme_core.pos_invoice_hooks.before_insert",
         "before_submit": "shopreme_core.pos_invoice_hooks.before_submit",

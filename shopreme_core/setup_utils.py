@@ -62,6 +62,32 @@ TILL_MARK_FIELDS = [
 ]
 
 
+SALE_MARK_FIELDS = [
+    {
+        "fieldname": "custom_shopreme_customer_disabled",
+        "label": "Customer Was Disabled",
+        "description": "Sold by a till to a customer who was disabled before the sale reached the Backend. Accepted, because the goods and money had already moved.",
+        "fieldtype": "Check",
+        "read_only": 1,
+        "no_copy": 1,
+        "in_standard_filter": 1,
+        "insert_after": "custom_shopreme_profile_disabled",
+        "module": MODULE,
+    },
+    {
+        "fieldname": "custom_shopreme_item_disabled",
+        "label": "Item Was Disabled",
+        "description": "Has an item that was disabled before the sale reached the Backend. Accepted, because the goods and money had already moved.",
+        "fieldtype": "Check",
+        "read_only": 1,
+        "no_copy": 1,
+        "in_standard_filter": 1,
+        "insert_after": "custom_shopreme_customer_disabled",
+        "module": MODULE,
+    },
+]
+
+
 def create_till_access():
     """Role, technical account, permissions and fields for till access.
 
@@ -102,7 +128,7 @@ def create_till_access():
         user.add_roles(*missing)
 
     create_custom_fields({
-        "POS Invoice": TILL_MARK_FIELDS,
+        "POS Invoice": TILL_MARK_FIELDS + SALE_MARK_FIELDS,
         "POS Opening Entry": TILL_MARK_FIELDS,
         "POS Closing Entry": TILL_MARK_FIELDS,
     }, update=True)
