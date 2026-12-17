@@ -119,13 +119,6 @@ def send_records(**kwargs):
 
 
 @frappe.whitelist(methods=["POST"])
-def bridge(method="GET", path=None, body=None, cashier=None):
-    """The till's older requests, carried by the till key (see till_bridge.py)."""
-    from shopreme_core.till_bridge import handle
-    return handle(method, path, body, cashier)
-
-
-@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=20, seconds=60)
 def check_cashier(usr, pwd):
     """Is this the cashier's password? Asked by a till, with its own key.
@@ -213,6 +206,45 @@ def day_totals(date):
     sales = sum(r.grand_total for r in rows if not r.is_return)
     refunds = sum(-r.grand_total for r in rows if r.is_return)
     return {"date": date, "count": len(rows), "sales": sales, "refunds": refunds, "net": sales - refunds}
+
+
+# ---------------------------------------------------------------------------
+# What the till's sync engine needs around send_records (see till_records.py)
+# ---------------------------------------------------------------------------
+
+@frappe.whitelist(methods=["GET", "POST"])
+def find_sale(offline_id, submitted=0):
+    from shopreme_core import till_records
+
+    return till_records.find_sale(offline_id, submitted)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def find_shift(cashier, started):
+    from shopreme_core import till_records
+
+    return till_records.find_shift(cashier, started)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def find_closing(opening):
+    from shopreme_core import till_records
+
+    return till_records.find_closing(opening)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_customer(customer=None, cashier=None):
+    from shopreme_core import till_records
+
+    return till_records.save_customer(customer, cashier)
+
+
+@frappe.whitelist(methods=["POST"])
+def close_shift(shift=None):
+    from shopreme_core import till_records
+
+    return till_records.close_shift(shift)
 
 
 def _touch(till_name):
