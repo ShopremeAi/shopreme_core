@@ -162,6 +162,9 @@ doc_events = {
         # ...and every later change to them, also at closing, shows the cashier.
         "before_validate": "shopreme_core.till_access.show_cashier_as_editor",
         "before_change": "shopreme_core.till_access.show_cashier_as_editor",
+        # Saving a submitted record (as the closing does) skips before_validate.
+        "before_update_after_submit": "shopreme_core.till_access.show_cashier_as_editor",
+        "before_cancel": "shopreme_core.till_access.show_cashier_as_editor",
     },
     "Sales Invoice": {
         # Invoices made when a till's shift closes, also in a background job.

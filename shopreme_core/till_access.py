@@ -271,7 +271,8 @@ def _version_cashier(version):
 
 
 def show_cashier_as_editor(doc, method=None):
-    """doc_events before_validate and before_change for all DocTypes: the platform has
+    """doc_events before_validate, before_update_after_submit, before_cancel and
+    before_change for all DocTypes: the platform has
     just set "last modified by" to the technical account; a till's record shows its cashier."""
     if frappe.session.user != TILL_USER:
         return
