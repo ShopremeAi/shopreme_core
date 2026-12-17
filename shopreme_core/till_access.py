@@ -31,6 +31,8 @@ TILL_API = "shopreme_core.till_api."
 # Records a till creates on behalf of a cashier: they belong to the cashier.
 OWNED_DOCTYPES = ("POS Invoice", "POS Opening Entry", "POS Closing Entry", "Customer", "Contact", "Address")
 MARKED_DOCTYPES = ("POS Invoice", "POS Opening Entry", "POS Closing Entry")
+# Records whose "last edited by" and Activity show the cashier, not the technical account.
+SHOWN_DOCTYPES = OWNED_DOCTYPES + ("POS Invoice Merge Log", "Sales Invoice")
 
 
 # ---------------------------------------------------------------------------
@@ -209,13 +211,94 @@ def consolidated_invoice_done(doc, method=None):
         frappe.flags.shopreme_reset_after_submit = False
 
 
+def _closing_cashier(closing_entry):
+    """The cashier of a closing a till sent, or None."""
+    meta = frappe.get_meta("POS Closing Entry")
+    if not closing_entry or not meta.has_field("custom_shopreme_till"):
+        return None
+    row = frappe.db.get_value("POS Closing Entry", closing_entry, ["owner", "custom_shopreme_till"], as_dict=True)
+    if row and row.custom_shopreme_till and row.owner and row.owner != TILL_USER:
+        return row.owner
+    return None
+
+
+def _is_consolidated(doc):
+    return bool(doc.get("is_consolidated") or doc.flags.get("is_consolidated"))
+
+
+def _cashier_for(doc):
+    """The cashier to show on a record the technical account saves, or None.
+
+    In a till's request that is the cashier it sends for. In the background job of a
+    closing with many sales there is no such cashier: then the closing's cashier, or
+    the owner of a record a till made (it carries its till)."""
+    if frappe.session.user != TILL_USER or doc.doctype not in SHOWN_DOCTYPES:
+        return None
+    cashier = getattr(frappe.local, "shopreme_owner", None)
+    if cashier:
+        return cashier
+    if doc.doctype == "POS Invoice Merge Log":
+        cashier = _closing_cashier(doc.get("pos_closing_entry"))
+        if cashier:
+            frappe.local.shopreme_closing_cashier = cashier  # for its Sales Invoice
+        return cashier
+    owner = doc.owner if doc.owner and doc.owner != TILL_USER else None
+    if doc.doctype == "Sales Invoice":
+        if not _is_consolidated(doc):
+            return None
+        return owner or getattr(frappe.local, "shopreme_closing_cashier", None)
+    if owner and doc.get("custom_shopreme_till"):
+        return owner
+    return None
+
+
+def _version_cashier(version):
+    """The cashier for an Activity line (Version) the technical account writes."""
+    doctype, name = version.get("ref_doctype"), version.get("docname")
+    if frappe.session.user != TILL_USER or doctype not in SHOWN_DOCTYPES or not name:
+        return None
+    cashier = getattr(frappe.local, "shopreme_owner", None)
+    if cashier:
+        return cashier
+    meta = frappe.get_meta(doctype)
+    fields = ["owner"] + [f for f in ("custom_shopreme_till", "is_consolidated", "pos_closing_entry") if meta.has_field(f)]
+    row = frappe.db.get_value(doctype, name, fields, as_dict=True)
+    if row and row.owner and row.owner != TILL_USER and (
+        row.get("custom_shopreme_till") or row.get("is_consolidated") or row.get("pos_closing_entry")
+    ):
+        return row.owner
+    return None
+
+
+def show_cashier_as_editor(doc, method=None):
+    """doc_events before_validate and before_change for all DocTypes: the platform has
+    just set "last modified by" to the technical account; a till's record shows its cashier."""
+    if frappe.session.user != TILL_USER:
+        return
+    cashier = _cashier_for(doc)
+    if cashier:
+        doc.modified_by = cashier
+
+
 def set_owner_and_marks(doc, method=None):
     """doc_events before_insert for all DocTypes: runs after the platform set the owner."""
+    if frappe.session.user != TILL_USER:
+        return
+    if doc.doctype == "Version":
+        cashier = _version_cashier(doc)
+        if cashier:
+            doc.owner = doc.modified_by = cashier
+        return
+    if doc.doctype in ("POS Invoice Merge Log", "Sales Invoice"):
+        cashier = _cashier_for(doc)
+        if cashier:
+            doc.owner = doc.modified_by = cashier
+        return
     owner = getattr(frappe.local, "shopreme_owner", None)
-    if not owner or frappe.session.user != TILL_USER:
+    if not owner:
         return
     if doc.doctype in OWNED_DOCTYPES:
-        doc.owner = owner
+        doc.owner = doc.modified_by = owner
     if doc.doctype in MARKED_DOCTYPES:
         for field, value in (getattr(frappe.local, "shopreme_marks", None) or {}).items():
             if doc.meta.has_field(field):
