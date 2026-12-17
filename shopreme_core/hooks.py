@@ -165,6 +165,12 @@ doc_events = {
         "before_validate": "shopreme_core.till_access.consolidated_invoice_from_tills",
         "on_submit": "shopreme_core.till_access.consolidated_invoice_done",
     },
+    "User": {
+        # The till technical account cannot be disabled, deleted, renamed or widened.
+        "before_validate": "shopreme_core.till_account_guard.keep_till_account",
+        "on_trash": "shopreme_core.till_account_guard.refuse_delete",
+        "before_rename": "shopreme_core.till_account_guard.refuse_rename",
+    },
     "POS Invoice": {
         "before_insert": "shopreme_core.pos_invoice_hooks.before_insert",
         "before_submit": "shopreme_core.pos_invoice_hooks.before_submit",

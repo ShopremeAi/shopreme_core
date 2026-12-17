@@ -120,8 +120,9 @@ def create_till_access():
         })
         user.flags.no_welcome_mail = True
         user.insert(ignore_permissions=True)
-    # Disabling this account on Desk stops every till: that choice is left alone here.
+    # till_account_guard refuses disabling or changing this account on Desk, imports and the API.
     user = frappe.get_doc("User", TILL_USER)
+    user.flags.shopreme_till_setup = True  # our own setup may add the roles below
     have = {r.role for r in user.roles}
     missing = [role for role in TILL_USER_ROLES if role not in have and frappe.db.exists("Role", role)]
     if missing:
