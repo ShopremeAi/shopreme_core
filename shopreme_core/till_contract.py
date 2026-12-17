@@ -261,6 +261,7 @@ def read_customers(ctx, cursor, limit):
     rows, last = _page("Customer", [
         "customer_name", "customer_group", "territory", "default_price_list", "gender", "disabled",
         "language", "website", "mobile_no", "email_id", "custom_shopreme_offline_pos_id", "creation",
+        "custom_shopreme_date_of_birth", "custom_shopreme_anniversary_date",
     ], [], cursor, limit)
     return [{
         "id": r.name,
@@ -275,6 +276,8 @@ def read_customers(ctx, cursor, limit):
         "mobile": r.get("mobile_no") or "",
         "email": r.get("email_id") or "",
         "offline_id": r.get("custom_shopreme_offline_pos_id") or None,
+        "date_of_birth": cstr(r.get("custom_shopreme_date_of_birth")) or None,
+        "anniversary_date": cstr(r.get("custom_shopreme_anniversary_date")) or None,
         "modified": cstr(r.modified),
         "created": cstr(r.get("creation")),
     } for r in rows], last
@@ -294,7 +297,7 @@ def _linked_to_customers(doctype, fields, cursor, limit):
 
 def read_customer_contacts(ctx, cursor, limit):
     rows, last, links = _linked_to_customers(
-        "Contact", ["email_id", "mobile_no", "phone", "is_primary_contact", "company_name"], cursor, limit)
+        "Contact", ["email_id", "mobile_no", "phone", "is_primary_contact", "company_name", "unsubscribed"], cursor, limit)
     return [{
         "id": r.name,
         "customers": links.get(r.name, []),
@@ -302,13 +305,14 @@ def read_customer_contacts(ctx, cursor, limit):
         "mobile": r.get("mobile_no") or r.get("phone") or "",
         "primary": _flag(r.get("is_primary_contact")),
         "company": r.get("company_name") or "",
+        "accepts_marketing": not _flag(r.get("unsubscribed")),
         "modified": cstr(r.modified),
     } for r in rows], last
 
 
 def read_customer_addresses(ctx, cursor, limit):
     rows, last, links = _linked_to_customers(
-        "Address", ["address_line1", "address_line2", "city", "state", "country", "is_primary_address"], cursor, limit)
+        "Address", ["address_line1", "address_line2", "city", "state", "pincode", "country", "is_primary_address"], cursor, limit)
     return [{
         "id": r.name,
         "customers": links.get(r.name, []),
@@ -316,6 +320,7 @@ def read_customer_addresses(ctx, cursor, limit):
         "line2": r.get("address_line2") or "",
         "city": r.get("city") or "",
         "state": r.get("state") or "",
+        "zip": r.get("pincode") or "",
         "country": r.get("country") or "",
         "primary": _flag(r.get("is_primary_address")),
         "modified": cstr(r.modified),

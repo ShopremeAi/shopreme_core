@@ -88,6 +88,25 @@ SALE_MARK_FIELDS = [
 ]
 
 
+# A customer's dates typed on a till. The platform has no field for either.
+CUSTOMER_FIELDS = [
+    {
+        "fieldname": "custom_shopreme_date_of_birth",
+        "label": "Date of Birth",
+        "fieldtype": "Date",
+        "insert_after": "gender",
+        "module": MODULE,
+    },
+    {
+        "fieldname": "custom_shopreme_anniversary_date",
+        "label": "Anniversary",
+        "fieldtype": "Date",
+        "insert_after": "custom_shopreme_date_of_birth",
+        "module": MODULE,
+    },
+]
+
+
 def create_till_access():
     """Role, technical account, permissions and fields for till access.
 
@@ -132,6 +151,7 @@ def create_till_access():
         "POS Invoice": TILL_MARK_FIELDS + SALE_MARK_FIELDS,
         "POS Opening Entry": TILL_MARK_FIELDS,
         "POS Closing Entry": TILL_MARK_FIELDS,
+        "Customer": CUSTOMER_FIELDS,
     }, update=True)
 
 

@@ -14,7 +14,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, now_datetime
+from frappe.utils import cint, cstr, flt, getdate, now_datetime
 
 from shopreme_core import till_access
 
@@ -99,6 +99,8 @@ def save_customer(customer, cashier):
             "gender": c.get("gender"),
             "website": c.get("website"),
             "language": c.get("language"),
+            "custom_shopreme_date_of_birth": _date(c.get("date_of_birth")),
+            "custom_shopreme_anniversary_date": _date(c.get("anniversary_date")),
             "disabled": 1 if c.get("disabled") else 0,
         }
         values = {k: v for k, v in values.items() if v not in (None, "")}
@@ -127,6 +129,14 @@ def save_customer(customer, cashier):
         till_access.end_record()
 
 
+def _date(value):
+    """The day, or None for one that cannot be read: it does not hold up the customer."""
+    try:
+        return cstr(getdate(value)) if value else None
+    except Exception:
+        return None
+
+
 def _default_customer_group(till):
     company = frappe.db.get_value("POS Profile", till.pos_profile, "company") or till.company
     # Not every platform version has a default customer group on the company.
@@ -149,6 +159,9 @@ def _save_contact_and_address(doc, c, till):
             cd.set("email_ids", [{"email_id": email, "is_primary": 1}])
         if c.get("company"):
             cd.company_name = c["company"]
+        if c.get("accepts_marketing") is not None:
+            # The platform asks it the other way round, on the contact.
+            cd.unsubscribed = 0 if cint(c["accepts_marketing"]) else 1
         cd.save(ignore_permissions=True)
 
     if c.get("street1") and c.get("city"):
@@ -160,6 +173,7 @@ def _save_contact_and_address(doc, c, till):
             "address_line2": c.get("street2"),
             "city": c["city"],
             "state": c.get("state"),
+            "pincode": c.get("zip"),
             "country": c.get("country") or frappe.db.get_value("Company", company, "country"),
             "is_primary_address": 1,
         }
