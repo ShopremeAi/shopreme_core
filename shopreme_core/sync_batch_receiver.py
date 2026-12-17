@@ -384,11 +384,17 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
             "custom_shopreme_external_pos_source": payload.get("custom_shopreme_external_pos_source"),
             "custom_shopreme_cashier": payload.get("custom_shopreme_cashier"),
             "custom_shopreme_operation_log_id": payload.get("custom_shopreme_operation_log_id"),
+            # What was discounted at the till and why, the coupon and the cashier's note.
+            "remarks": payload.get("remarks"),
             "items": [
                 {
                     "item_code": item.get("item_code"),
                     "item_name": item.get("item_name"),
                     "qty": item.get("qty"),
+                    # The price before discounts and what was taken off it, shown next to
+                    # the rate. The rate is what the customer paid and sets the totals.
+                    "price_list_rate": item.get("price_list_rate"),
+                    "discount_amount": item.get("discount_amount"),
                     "rate": item.get("rate"),
                     "amount": item.get("amount"),
                     "warehouse": item.get("warehouse"),
