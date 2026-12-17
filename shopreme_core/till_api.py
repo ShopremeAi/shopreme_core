@@ -140,7 +140,8 @@ def check_cashier(usr, pwd):
     name = frappe.db.get_value("User", {"name": usr}) or frappe.db.get_value("User", {"username": usr}) \
         or frappe.db.get_value("User", {"email": usr}) or frappe.db.get_value("User", {"mobile_no": usr})
     user = frappe.db.get_value(
-        "User", name, ["name", "full_name", "email", "username", "enabled", "custom_shopreme_pos_user"], as_dict=True
+        "User", name, ["name", "full_name", "email", "username", "enabled", "custom_shopreme_pos_user",
+                       "role_profile_name", "language"], as_dict=True
     ) if name else None
     wrong = _("Invalid username or password")
     if not user or not user.enabled or not user.custom_shopreme_pos_user:
@@ -149,7 +150,69 @@ def check_cashier(usr, pwd):
         check_password(user.name, pwd, delete_tracker_cache=False)
     except frappe.AuthenticationError:
         frappe.throw(wrong, frappe.AuthenticationError)
-    return {"name": user.name, "full_name": user.full_name, "email": user.email, "username": user.username}
+    return {
+        "name": user.name, "full_name": user.full_name, "email": user.email, "username": user.username,
+        "pos_user": True, "admin": "admin" in (user.role_profile_name or "").lower(), "language": user.language,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Downloads and lookups
+# ---------------------------------------------------------------------------
+
+@frappe.whitelist(methods=["GET", "POST"])
+def cashier_status(user):
+    """May this person still use a till? Asked after an offline-checked login, when online."""
+    current_till(required=True)
+    fields = ["name", "enabled", "role_profile_name"]
+    pos_field = frappe.get_meta("User").has_field("custom_shopreme_pos_user")
+    if pos_field:
+        fields.append("custom_shopreme_pos_user")
+    row = frappe.db.get_value("User", user, fields, as_dict=True)
+    if not row:
+        return {"exists": False, "allowed": False}
+    pos_user = cint(row.get("custom_shopreme_pos_user")) if pos_field else True
+    admin = "admin" in (row.role_profile_name or "").lower()
+    return {"exists": True, "allowed": bool(row.enabled) and bool(pos_user or admin)}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def download(kind, after=None, limit=None, with_removed=0):
+    """One page of a kind of data the till keeps: see till_contract.py."""
+    from shopreme_core import till_contract
+
+    return till_contract.download(kind, after=after, limit=limit, with_removed=with_removed)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def item_stock(item):
+    """Stock of one item in each warehouse of the till's company, with reorder levels."""
+    till = current_till(required=True)
+    company = frappe.db.get_value("POS Profile", till.pos_profile, "company") or till.company
+    warehouses = set(frappe.get_all("Warehouse", filters={"company": company}, pluck="name", limit_page_length=0))
+    stock = {}
+    for b in frappe.get_all("Bin", filters={"item_code": item}, fields=["warehouse", "actual_qty"], limit_page_length=0):
+        if b.warehouse in warehouses:
+            stock[b.warehouse] = {"warehouse": b.warehouse, "on_hand": b.actual_qty, "reorder_level": 0}
+    for r in frappe.get_all("Item Reorder", filters={"parenttype": "Item", "parent": item},
+                            fields=["warehouse", "warehouse_reorder_level"], limit_page_length=0):
+        if r.warehouse in warehouses:
+            stock.setdefault(r.warehouse, {"warehouse": r.warehouse, "on_hand": 0})["reorder_level"] = r.warehouse_reorder_level
+    return list(stock.values())
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def day_totals(date):
+    """Sales and refunds of the till's POS Profile on one day, as the Backend has them."""
+    till = current_till(required=True)
+    rows = frappe.get_all(
+        "POS Invoice",
+        filters={"pos_profile": till.pos_profile, "posting_date": date, "docstatus": 1},
+        fields=["is_return", "grand_total"], limit_page_length=0,
+    )
+    sales = sum(r.grand_total for r in rows if not r.is_return)
+    refunds = sum(-r.grand_total for r in rows if r.is_return)
+    return {"date": date, "count": len(rows), "sales": sales, "refunds": refunds, "net": sales - refunds}
 
 
 def _touch(till_name):
