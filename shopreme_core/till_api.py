@@ -81,9 +81,54 @@ def link_till(pos_profile, device_id, device_name=None, platform=None, app_versi
     }
 
 
+def _setup_person():
+    """Setup is done by a person who may link tills, never by a till."""
+    frappe.only_for([TILL_MANAGER_ROLE, "System Manager"])
+    if frappe.session.user == TILL_USER:
+        frappe.throw(_("A till cannot set itself up."), frappe.PermissionError)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def setup_stores():
+    """The stores a till can be set up in: warehouses marked as retail stores."""
+    _setup_person()
+    rows = frappe.get_all(
+        "Warehouse",
+        filters={"is_group": 0, "disabled": 0, "custom_shopreme_retail_store": 1},
+        fields=["name", "warehouse_name", "company"],
+        order_by="warehouse_name asc",
+    )
+    return [{"id": row.name, "name": row.warehouse_name or row.name, "company": row.company} for row in rows]
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def setup_tills(store):
+    """The POS Profiles of a store, and which device uses each, if any."""
+    _setup_person()
+    tills = []
+    for profile in frappe.get_all("POS Profile", filters={"warehouse": store, "disabled": 0}, pluck="name", order_by="name asc"):
+        used = frappe.db.get_value(
+            TILL_DOCTYPE, {"pos_profile": profile, "enabled": 1}, ["name", "device_id", "device_name"], as_dict=True,
+        )
+        tills.append({
+            "id": profile,
+            "store": store,
+            "used_by_device": used.device_id if used else None,
+            "used_by_name": (used.device_name or used.name) if used else None,
+        })
+    return tills
+
+
 # ---------------------------------------------------------------------------
 # Called by a till with its own key
 # ---------------------------------------------------------------------------
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def ping():
+    """Is a Shopreme Backend here? Answers anyone: a till checks its connection,
+    and setup checks the address before anyone logs in."""
+    return "pong"
+
 
 @frappe.whitelist(methods=["GET", "POST"])
 def whoami():

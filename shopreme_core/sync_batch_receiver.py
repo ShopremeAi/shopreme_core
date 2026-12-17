@@ -16,7 +16,7 @@ import json
 from datetime import datetime
 from typing import Any
 
-from shopreme_core import till_access
+from shopreme_core import till_access, till_sales
 
 
 @frappe.whitelist()
@@ -87,6 +87,10 @@ def receive_sync_batch(**kwargs):
             if not doc_type or not operations:
                 continue
             
+            # A till sends Shopreme records (sale, refund, shift_opening, customer):
+            # they are turned into documents here, from the till's POS Profile.
+            doc_type, operations = till_sales.translate(doc_type, operations, till)
+
             frappe.logger().info(f"[ShopremeSync] Processing batch for {doc_type}: {len(operations)} operations")
             
             # Process the batch based on DocType

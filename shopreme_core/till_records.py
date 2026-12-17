@@ -184,7 +184,11 @@ def close_shift(shift):
     {"missing": sale} when one of them is not on the Backend."""
     till = till_access.current_till(required=True)
     s = _arg(shift)
-    opening_name = s.get("opening")
+    # A till sends {id, cashier, started, ended, sales, payments}; tills of an
+    # earlier version sent opening, period_start and period_end.
+    opening_name = s.get("id") or s.get("opening")
+    ended = s.get("ended") or s.get("period_end")
+    end_date, _sep, end_time = (ended or "").partition(" ")
     opening = frappe.db.get_value("POS Opening Entry", opening_name,
                                   ["name", "pos_profile", "user", "company", "period_start_date"], as_dict=True)
     if not opening or opening.pos_profile != till.pos_profile:
@@ -217,10 +221,10 @@ def close_shift(shift):
             "pos_profile": till.pos_profile,
             "company": opening.company,
             "user": closer,
-            "period_start_date": s.get("period_start") or opening.period_start_date,
-            "period_end_date": s.get("period_end"),
-            "posting_date": s.get("posting_date"),
-            "posting_time": s.get("posting_time"),
+            "period_start_date": s.get("started") or s.get("period_start") or opening.period_start_date,
+            "period_end_date": ended,
+            "posting_date": s.get("posting_date") or end_date or None,
+            "posting_time": s.get("posting_time") or end_time or None,
             "pos_transactions": [{
                 "pos_invoice": x.name, "posting_date": x.posting_date, "grand_total": x.grand_total,
                 "customer": x.customer, "is_return": x.is_return, "return_against": x.return_against,
