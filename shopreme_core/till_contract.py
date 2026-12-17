@@ -195,6 +195,8 @@ def read_items(ctx, cursor, limit):
     names = [r.name for r in rows]
     barcodes = _children("Item Barcode", "Item", names, ["barcode", "uom"])
     reorders = _children("Item Reorder", "Item", names, ["warehouse", "warehouse_reorder_level"])
+    suppliers = _children("Item Supplier", "Item", names, ["supplier"])
+    defaults = _children("Item Default", "Item", names, ["company", "default_supplier"])
     out = []
     for r in rows:
         unit = r.get("stock_uom")
@@ -216,10 +218,17 @@ def read_items(ctx, cursor, limit):
             # A box barcode would sell as one piece: only barcodes of the item's own unit.
             "barcodes": [b.barcode for b in barcodes.get(r.name, []) if b.barcode and (not b.uom or b.uom == unit)],
             "reorder_level": flt(here.warehouse_reorder_level) if here else 0,
+            "suppliers": _suppliers(defaults.get(r.name, []), suppliers.get(r.name, []), ctx.company),
             "modified": cstr(r.modified),
             "created": cstr(r.get("creation")),
         })
     return out, last
+
+
+def _suppliers(defaults, listed, company):
+    """The item's suppliers, each once: the company's default supplier first, then the rest in their order."""
+    first = [d.default_supplier for d in defaults if d.company == company and d.default_supplier]
+    return list(dict.fromkeys(first + [s.supplier for s in listed if s.supplier]))
 
 
 def read_item_prices(ctx, cursor, limit):
