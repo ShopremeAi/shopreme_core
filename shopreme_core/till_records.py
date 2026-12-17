@@ -129,8 +129,10 @@ def save_customer(customer, cashier):
 
 def _default_customer_group(till):
     company = frappe.db.get_value("POS Profile", till.pos_profile, "company") or till.company
-    return (frappe.db.get_value("Company", company, "default_customer_group")
-            or frappe.db.get_single_value("Selling Settings", "customer_group") or "Individual")
+    # Not every platform version has a default customer group on the company.
+    group = frappe.db.get_value("Company", company, "default_customer_group") \
+        if frappe.get_meta("Company").has_field("default_customer_group") else None
+    return group or frappe.db.get_single_value("Selling Settings", "customer_group") or "Individual"
 
 
 def _save_contact_and_address(doc, c, till):
