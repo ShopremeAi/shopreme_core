@@ -593,6 +593,8 @@ def read_company(ctx, cursor, limit):
         "bank_account": c.get("default_bank_account") or None, "customer_group": group or None,
         # The logo's fingerprint: the till downloads the picture (company_logo) only when it changes.
         "logo": _logo_version(_logo_file(c.get("company_logo"))),
+        # The site's time zone (System Settings): the till warns when its own clock is in another one.
+        "time_zone": frappe.db.get_single_value("System Settings", "time_zone") or None,
         "modified": cstr(c.modified),
     }], None
 
