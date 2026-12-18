@@ -120,6 +120,43 @@ def setup_tills(store):
 
 
 # ---------------------------------------------------------------------------
+# Release Till (the button on POS Profile in Desk)
+# ---------------------------------------------------------------------------
+
+@frappe.whitelist(methods=["GET", "POST"])
+def till_of_profile(pos_profile):
+    """The till linked to a POS Profile, and what it last said about its unsent records, for
+    the warning before it is released. None when no till is linked."""
+    _setup_person()
+    till = frappe.db.get_value(
+        TILL_DOCTYPE, {"pos_profile": pos_profile, "enabled": 1},
+        ["name", "device_name", "last_contact", "pending", "failed", "oldest_unsent"], as_dict=True,
+    )
+    return till or None
+
+
+@frappe.whitelist(methods=["POST"])
+def release_till(pos_profile):
+    """Free a POS Profile, so another computer can be linked to it. The till that had it is
+    blocked at once: its key stops working. Its record stays on Shopreme Till as history, and the
+    same computer can be linked again later (to this or another POS Profile) without a new record."""
+    _setup_person()
+    if not frappe.db.exists("POS Profile", pos_profile):
+        frappe.throw(_("POS Profile {0} does not exist.").format(pos_profile))
+    released = []
+    for name in frappe.get_all(TILL_DOCTYPE, filters={"pos_profile": pos_profile, "enabled": 1}, pluck="name"):
+        till = frappe.get_doc(TILL_DOCTYPE, name)
+        till.enabled = 0
+        till.save(ignore_permissions=True)
+        till.add_comment("Info", _("Released from POS Profile {0} by {1}.").format(pos_profile, frappe.session.user))
+        released.append(name)
+    # Also a binding left by a till of the previous version, which has no record.
+    frappe.db.set_value("POS Profile", pos_profile, "custom_shopreme_bound_device_id", None)
+    frappe.db.commit()
+    return {"pos_profile": pos_profile, "released": released}
+
+
+# ---------------------------------------------------------------------------
 # Called by a till with its own key
 # ---------------------------------------------------------------------------
 
