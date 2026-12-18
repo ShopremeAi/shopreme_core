@@ -190,7 +190,7 @@ def read_items(ctx, cursor, limit):
     rows, last = _page("Item", [
         "item_code", "item_name", "item_group", "stock_uom", "standard_rate", "image", "brand",
         "description", "disabled", "is_sales_item", "custom_shopreme_refundable",
-        "custom_shopreme_refund_days", "creation", "sales_uom",
+        "custom_shopreme_refund_days", "creation", "sales_uom", "is_stock_item",
     ], filters, cursor, limit)
     names = [r.name for r in rows]
     barcodes = _children("Item Barcode", "Item", names, ["barcode", "uom"])
@@ -215,6 +215,8 @@ def read_items(ctx, cursor, limit):
             "description": r.get("description") or "",
             "disabled": _flag(r.get("disabled")),
             "sellable": r.get("is_sales_item") is None or _flag(r.get("is_sales_item")),
+            # Maintain Stock unticked (a made-to-order drink, a service): always available, no stock to show.
+            "keeps_stock": r.get("is_stock_item") is None or _flag(r.get("is_stock_item")),
             "refundable": r.get("custom_shopreme_refundable") is None or _flag(r.get("custom_shopreme_refundable")),
             "refund_days": cint(r.get("custom_shopreme_refund_days")),
             # For tills before units: a box barcode would sell as one piece, so only the item's own unit.
