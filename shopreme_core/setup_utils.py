@@ -107,6 +107,41 @@ CUSTOMER_FIELDS = [
 ]
 
 
+# What a till asks when this payment mode is chosen: a reference number, or the
+# card's details. One or the other (payment_modes.validate).
+PAYMENT_MODE_FIELDS = [
+    {
+        "fieldname": "custom_shopreme_ask_reference",
+        "label": "Add Reference to This Type?",
+        "fieldtype": "Check",
+        "insert_after": "type",
+        "description": "The till asks for a reference number (a cheque or transfer number) when this mode is used.",
+        "module": MODULE,
+    },
+    {
+        "fieldname": "custom_shopreme_is_card",
+        "label": "Is Card?",
+        "fieldtype": "Check",
+        "insert_after": "custom_shopreme_ask_reference",
+        "description": "The till asks for the card's last 4 digits, the slip number and the amount on the slip.",
+        "module": MODULE,
+    },
+]
+
+# A card payment's last 4 digits, next to its reference (the slip number), on each payment row.
+PAYMENT_ROW_FIELDS = [
+    {
+        "fieldname": "custom_shopreme_card_last4",
+        "label": "Card Last 4",
+        "fieldtype": "Data",
+        "length": 4,
+        "insert_after": "reference_no",
+        "read_only": 1,
+        "module": MODULE,
+    },
+]
+
+
 def create_till_access():
     """Role, technical account, permissions and fields for till access.
 
@@ -152,6 +187,8 @@ def create_till_access():
         "POS Opening Entry": TILL_MARK_FIELDS,
         "POS Closing Entry": TILL_MARK_FIELDS,
         "Customer": CUSTOMER_FIELDS,
+        "Mode of Payment": PAYMENT_MODE_FIELDS,
+        "Sales Invoice Payment": PAYMENT_ROW_FIELDS,
     }, update=True)
 
 

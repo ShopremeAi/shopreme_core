@@ -390,8 +390,15 @@ def read_price_lists(ctx, cursor, limit):
 
 
 def read_payment_modes(ctx, cursor, limit):
-    rows, last = _page("Mode of Payment", ["type", "enabled"], [["enabled", "=", 1]], cursor, limit)
-    return [{"id": r.name, "cash": r.get("type") == "Cash", "modified": cstr(r.modified)} for r in rows], last
+    rows, last = _page("Mode of Payment", ["type", "enabled", "custom_shopreme_ask_reference", "custom_shopreme_is_card"],
+                       [["enabled", "=", 1]], cursor, limit)
+    return [{
+        "id": r.name, "cash": r.get("type") == "Cash",
+        # What the till asks when the mode is chosen: a reference number, or the card's details.
+        "ask_reference": _flag(r.get("custom_shopreme_ask_reference")),
+        "card": _flag(r.get("custom_shopreme_is_card")),
+        "modified": cstr(r.modified),
+    } for r in rows], last
 
 
 def read_banks(ctx, cursor, limit):

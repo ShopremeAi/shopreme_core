@@ -110,7 +110,13 @@ def _invoice(sale, profile):
             for line in sale.get("lines") or []
         ],
         "payments": [
-            {"mode_of_payment": payment.get("mode"), "amount": payment.get("amount")}
+            {
+                "mode_of_payment": payment.get("mode"),
+                "amount": payment.get("amount"),
+                # The reference typed at the till: a cheque or transfer number, or a card's slip number.
+                "reference_no": payment.get("reference"),
+                "custom_shopreme_card_last4": payment.get("card_last4"),
+            }
             for payment in sale.get("payments") or []
         ],
         "taxes_and_charges": tax.get("template"),

@@ -177,6 +177,10 @@ doc_events = {
         "on_trash": "shopreme_core.till_account_guard.refuse_delete",
         "before_rename": "shopreme_core.till_account_guard.refuse_rename",
     },
+    "Mode of Payment": {
+        # A mode asks for a reference or is a card, never both.
+        "validate": "shopreme_core.payment_modes.validate",
+    },
     "POS Invoice": {
         "before_insert": "shopreme_core.pos_invoice_hooks.before_insert",
         "before_submit": "shopreme_core.pos_invoice_hooks.before_submit",
