@@ -157,6 +157,43 @@ def release_till(pos_profile):
 
 
 # ---------------------------------------------------------------------------
+# Backups on a replacement computer (B14)
+# ---------------------------------------------------------------------------
+
+@frappe.whitelist(methods=["POST"])
+def store_db_key(key):
+    """A till keeps the key of its own database here, encrypted (a Password field), so its
+    backups can be opened on a replacement computer. Called by the till with its own key."""
+    import re
+
+    till = current_till(required=True)
+    if not re.fullmatch(r"[0-9a-f]{64}", key or ""):
+        frappe.throw(_("That is not a database key."))
+    doc = frappe.get_doc(TILL_DOCTYPE, till.name)
+    if doc.get_password("db_key", raise_exception=False) != key:
+        doc.db_key = key
+        doc.flags.ignore_mandatory = True
+        doc.save(ignore_permissions=True)
+    return {"till": till.name}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def restore_key(till):
+    """The database key of a till, to open its backup on a replacement computer. Needs a Till
+    Manager (or System Manager); every read is noted on the till's record."""
+    _setup_person()
+    if not frappe.db.exists(TILL_DOCTYPE, till):
+        frappe.throw(_("There is no till {0}.").format(till))
+    doc = frappe.get_doc(TILL_DOCTYPE, till)
+    key = doc.get_password("db_key", raise_exception=False)
+    if not key:
+        frappe.throw(_("Till {0} never sent its database key, so its backups cannot be opened elsewhere.").format(till))
+    doc.add_comment("Info", _("Database key read to restore a backup, by {0}.").format(frappe.session.user))
+    frappe.db.commit()
+    return {"till": doc.name, "pos_profile": doc.pos_profile, "key": key}
+
+
+# ---------------------------------------------------------------------------
 # Called by a till with its own key
 # ---------------------------------------------------------------------------
 
