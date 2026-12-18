@@ -415,6 +415,9 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
                     "mode_of_payment": p.get("mode_of_payment"),
                     "amount": p.get("amount"),
                     "account": p.get("account"),
+                    # What the cashier typed for it: a reference (or a card's slip number) and a card's last 4 digits.
+                    "reference_no": p.get("reference_no"),
+                    "custom_shopreme_card_last4": p.get("custom_shopreme_card_last4"),
                 }
                 for p in payments
             ] if payments else [],
@@ -562,6 +565,8 @@ class POSInvoiceReturnBatchProcessor(BaseBatchProcessor):
                 "mode_of_payment": p.get("mode_of_payment"),
                 "amount": -abs(p.get("amount", 0)),
                 "account": p.get("account"),
+                "reference_no": p.get("reference_no"),
+                "custom_shopreme_card_last4": p.get("custom_shopreme_card_last4"),
             })
         
         return {
