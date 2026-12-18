@@ -13,6 +13,7 @@ documents: checks, marks, stock, lost-reply lookups and submitting.
 
 import frappe
 from frappe import _
+from frappe.utils import flt
 
 SALE = "sale"
 REFUND = "refund"
@@ -99,8 +100,9 @@ def _invoice(sale, profile):
                 "rate": line.get("price"),
                 "amount": line.get("amount"),
                 "uom": line.get("unit"),
-                "stock_uom": line.get("unit"),
-                "conversion_factor": 1,
+                # A line sold in another unit than the stock unit says how many stock units one holds.
+                "stock_uom": frappe.get_cached_value("Item", line.get("item"), "stock_uom") or line.get("unit"),
+                "conversion_factor": flt(line.get("factor")) or 1,
                 "warehouse": warehouse,
                 "cost_center": profile.cost_center,
                 "income_account": profile.income_account,

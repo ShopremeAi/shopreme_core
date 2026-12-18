@@ -190,13 +190,15 @@ def read_items(ctx, cursor, limit):
     rows, last = _page("Item", [
         "item_code", "item_name", "item_group", "stock_uom", "standard_rate", "image", "brand",
         "description", "disabled", "is_sales_item", "custom_shopreme_refundable",
-        "custom_shopreme_refund_days", "creation",
+        "custom_shopreme_refund_days", "creation", "sales_uom",
     ], filters, cursor, limit)
     names = [r.name for r in rows]
     barcodes = _children("Item Barcode", "Item", names, ["barcode", "uom"])
     reorders = _children("Item Reorder", "Item", names, ["warehouse", "warehouse_reorder_level"])
     suppliers = _children("Item Supplier", "Item", names, ["supplier"])
     defaults = _children("Item Default", "Item", names, ["company", "default_supplier"])
+    conversions = _children("UOM Conversion Detail", "Item", names, ["uom", "conversion_factor"])
+    whole = _whole_units({x.uom for found in conversions.values() for x in found} | {r.get("stock_uom") for r in rows})
     out = []
     for r in rows:
         unit = r.get("stock_uom")
@@ -215,14 +217,35 @@ def read_items(ctx, cursor, limit):
             "sellable": r.get("is_sales_item") is None or _flag(r.get("is_sales_item")),
             "refundable": r.get("custom_shopreme_refundable") is None or _flag(r.get("custom_shopreme_refundable")),
             "refund_days": cint(r.get("custom_shopreme_refund_days")),
-            # A box barcode would sell as one piece: only barcodes of the item's own unit.
+            # For tills before units: a box barcode would sell as one piece, so only the item's own unit.
             "barcodes": [b.barcode for b in barcodes.get(r.name, []) if b.barcode and (not b.uom or b.uom == unit)],
+            # Every barcode with the unit it sells in: scanning a box's adds a box.
+            "unit_barcodes": [{"barcode": b.barcode, "unit": b.uom or unit} for b in barcodes.get(r.name, []) if b.barcode],
+            "units": _units(unit, conversions.get(r.name, []), whole),
+            "sales_unit": r.get("sales_uom") or unit,
             "reorder_level": flt(here.warehouse_reorder_level) if here else 0,
             "suppliers": _suppliers(defaults.get(r.name, []), suppliers.get(r.name, []), ctx.company),
             "modified": cstr(r.modified),
             "created": cstr(r.get("creation")),
         })
     return out, last
+
+
+def _whole_units(names):
+    """The units that can only be sold whole (a box, a piece), and not by weight."""
+    names = [n for n in names if n]
+    if not names:
+        return set()
+    return set(frappe.get_all("UOM", filters={"name": ["in", names], "must_be_whole_number": 1}, pluck="name"))
+
+
+def _units(stock_unit, conversions, whole):
+    """The units the item is sold in, each with how many stock units it holds; the stock unit first."""
+    out = [{"unit": stock_unit, "factor": 1, "whole": stock_unit in whole}] if stock_unit else []
+    for row in conversions:
+        if row.uom and row.uom != stock_unit and flt(row.conversion_factor) > 0:
+            out.append({"unit": row.uom, "factor": flt(row.conversion_factor), "whole": row.uom in whole})
+    return out
 
 
 def _suppliers(defaults, listed, company):
