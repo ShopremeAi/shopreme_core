@@ -591,8 +591,48 @@ def read_company(ctx, cursor, limit):
         "id": c.name, "name": c.company_name or c.name, "currency": c.default_currency, "country": c.country,
         "tax_id": c.get("tax_id") or None, "cash_account": c.get("default_cash_account") or None,
         "bank_account": c.get("default_bank_account") or None, "customer_group": group or None,
+        # The logo's fingerprint: the till downloads the picture (company_logo) only when it changes.
+        "logo": _logo_version(_logo_file(c.get("company_logo"))),
         "modified": cstr(c.modified),
     }], None
+
+
+# The receipt logo: a picture a printer can take, small enough to keep on every till.
+LOGO_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
+LOGO_MAX_BYTES = 512 * 1024
+
+
+def _logo_file(file_url):
+    """The File of the Company's logo, if it is a picture the till can print; else None."""
+    if not file_url:
+        return None
+    kind = file_url.rsplit(".", 1)[-1].lower() if "." in file_url else ""
+    if kind not in LOGO_TYPES:
+        return None
+    files = frappe.get_all("File", filters={"file_url": file_url},
+                           fields=["name", "content_hash", "file_size", "modified"], order_by="modified desc", limit=1)
+    if not files or cint(files[0].file_size) > LOGO_MAX_BYTES:
+        return None
+    files[0]["type"] = LOGO_TYPES[kind]
+    return files[0]
+
+
+def _logo_version(f):
+    return (f.content_hash or f"{f.name}-{cstr(f.modified)}") if f else None
+
+
+def read_company_logo(ctx, cursor, limit):
+    """The Company's logo as a picture for the receipt: none when it has no logo, or one a till cannot print."""
+    import base64
+
+    f = _logo_file(frappe.db.get_value("Company", ctx.company, "company_logo"))
+    if not f:
+        return [], None
+    content = frappe.get_doc("File", f.name).get_content()
+    if isinstance(content, str):
+        content = content.encode()
+    return [{"id": ctx.company, "version": _logo_version(f), "type": f.type,
+             "data": base64.b64encode(content).decode()}], None
 
 
 KINDS = {
@@ -615,4 +655,5 @@ KINDS = {
     "offers": {"read": read_offers, "doctype": "Pricing Rule"},
     "pos_profile": {"read": read_pos_profile},
     "company": {"read": read_company},
+    "company_logo": {"read": read_company_logo},
 }
