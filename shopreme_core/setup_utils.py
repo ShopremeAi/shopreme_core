@@ -16,14 +16,19 @@ POS_USER_CUSTOM_FIELDS = {
             "module": MODULE,
         },
         {
-            "fieldname": "custom_shopreme_pos_pin",
-            "label": "POS PIN",
-            "fieldtype": "Data",
+            # Used by Shopreme's manager app to decide who may log in there.
+            "fieldname": "custom_shopreme_mgr_app_user",
+            "label": "Is Manager APP User",
+            "fieldtype": "Check",
             "insert_after": "custom_shopreme_pos_user",
             "module": MODULE,
         },
     ]
 }
+
+# A cashier's PIN is kept only on the till where they set it (B27), never on the Backend.
+# This field held PINs in plain text: it is emptied and removed on migrate.
+OLD_PIN_FIELD = "custom_shopreme_pos_pin"
 
 
 TILL_MARK_FIELDS = [
@@ -201,6 +206,16 @@ def create_pos_user_fields():
     `after_install` and `after_migrate`; create_custom_fields is idempotent.
     """
     create_custom_fields(POS_USER_CUSTOM_FIELDS, update=True)
+    remove_old_pin_field()
+
+
+def remove_old_pin_field():
+    """Empty the readable POS PIN on every User, then remove the field (B27). Safe to run again."""
+    name = f"User-{OLD_PIN_FIELD}"
+    if frappe.db.has_column("User", OLD_PIN_FIELD):
+        frappe.db.sql(f"UPDATE `tabUser` SET `{OLD_PIN_FIELD}` = NULL")
+    if frappe.db.exists("Custom Field", name):
+        frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
 
 
 def disable_standard_pos():
