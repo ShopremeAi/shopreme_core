@@ -186,7 +186,12 @@ doc_events = {
     "POS Invoice": {
         "before_insert": "shopreme_core.pos_invoice_hooks.before_insert",
         "before_submit": "shopreme_core.pos_invoice_hooks.before_submit",
-    }
+    },
+    "Product Bundle": {
+        # Tills download a bundle's items with its item: a change marks the item changed (B88).
+        "on_update": "shopreme_core.bundles.touch_item",
+        "on_trash": "shopreme_core.bundles.touch_item",
+    },
 }
 
 # Scheduled Tasks

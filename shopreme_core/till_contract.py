@@ -199,6 +199,8 @@ def read_items(ctx, cursor, limit):
     defaults = _children("Item Default", "Item", names, ["company", "default_supplier"])
     conversions = _children("UOM Conversion Detail", "Item", names, ["uom", "conversion_factor"])
     whole = _whole_units({x.uom for found in conversions.values() for x in found} | {r.get("stock_uom") for r in rows})
+    from shopreme_core.bundles import contents as bundle_contents
+    bundles = bundle_contents(names)
     out = []
     for r in rows:
         unit = r.get("stock_uom")
@@ -227,6 +229,8 @@ def read_items(ctx, cursor, limit):
             "sales_unit": r.get("sales_uom") or unit,
             "reorder_level": flt(here.warehouse_reorder_level) if here else 0,
             "suppliers": _suppliers(defaults.get(r.name, []), suppliers.get(r.name, []), ctx.company),
+            # A bundle's items, each with its quantity and unit: the till warns when one is short (B88).
+            "bundle": bundles.get(r.name, []),
             "modified": cstr(r.modified),
             "created": cstr(r.get("creation")),
         })
