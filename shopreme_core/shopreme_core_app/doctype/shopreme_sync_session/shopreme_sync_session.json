@@ -1,0 +1,162 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-19 12:00:00.000000",
+ "description": "One request of a till sending its records (D10): which till, when, how many records and the result. Kept 90 days.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "terminal_id",
+  "received_at",
+  "status",
+  "column_break_1",
+  "operation_count",
+  "success_count",
+  "conflict_count",
+  "error_count",
+  "completed_at",
+  "section_details",
+  "batch_id",
+  "client_session_id",
+  "vector_clock",
+  "raw_payload"
+ ],
+ "fields": [
+  {
+   "fieldname": "terminal_id",
+   "fieldtype": "Data",
+   "label": "Till",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "received_at",
+   "fieldtype": "Datetime",
+   "label": "Received At",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "read_only": 1,
+   "options": "Processing\nCompleted\nPartially Failed",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": "",
+   "read_only": 1
+  },
+  {
+   "fieldname": "operation_count",
+   "fieldtype": "Int",
+   "label": "Records",
+   "read_only": 1
+  },
+  {
+   "fieldname": "success_count",
+   "fieldtype": "Int",
+   "label": "Saved",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "conflict_count",
+   "fieldtype": "Int",
+   "label": "Conflicts",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_count",
+   "fieldtype": "Int",
+   "label": "Refused",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "completed_at",
+   "fieldtype": "Datetime",
+   "label": "Completed At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_details",
+   "fieldtype": "Section Break",
+   "label": "Details",
+   "read_only": 1,
+   "collapsible": 1
+  },
+  {
+   "fieldname": "batch_id",
+   "fieldtype": "Data",
+   "label": "Batch ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "client_session_id",
+   "fieldtype": "Data",
+   "label": "Till Session",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vector_clock",
+   "fieldtype": "Small Text",
+   "label": "Vector Clock",
+   "read_only": 1
+  },
+  {
+   "fieldname": "raw_payload",
+   "fieldtype": "Code",
+   "label": "What the Till Sent",
+   "read_only": 1,
+   "options": "JSON"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-19 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "shopreme_core_app",
+ "name": "Shopreme Sync Session",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "delete": 1,
+   "print": 1,
+   "email": 0,
+   "share": 0,
+   "write": 0,
+   "create": 0
+  },
+  {
+   "role": "Shopreme Till Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "delete": 0,
+   "email": 0,
+   "share": 0,
+   "write": 0,
+   "create": 0
+  }
+ ],
+ "read_only": 1,
+ "sort_field": "received_at",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "terminal_id",
+ "track_changes": 0
+}

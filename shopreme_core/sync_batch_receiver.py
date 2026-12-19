@@ -115,7 +115,14 @@ def receive_sync_batch(**kwargs):
         }
         
     except Exception as e:
-        frappe.log_error(frappe.get_traceback(), f"ShopremeSync Batch Error: {str(e)}")
+        # Kept before the request fails: a failed request undoes everything, its log entry too (D11).
+        frappe.db.rollback()
+        till = till_access.current_till()
+        frappe.log_error(
+            title=f"Till {till.name if till else '?'} batch refused: {str(e)}"[:140], message=frappe.get_traceback(),
+            reference_doctype=till_access.TILL_DOCTYPE if till else None, reference_name=till.name if till else None,
+        )
+        frappe.db.commit()
         frappe.throw(f"Batch sync failed: {str(e)}")
 
 
@@ -189,7 +196,8 @@ def process_doc_type_batch(doc_type, operations, sync_session_id, terminal_id):
                 "success": False,
                 "error": str(e)
             })
-            frappe.log_error(frappe.get_traceback(), f"ShopremeSync {doc_type} Op Error: {op.get('localId')}")
+            frappe.db.rollback()
+            keep_refusal(processor, op, e)
     
     # Create Sync Batch record for audit
     create_sync_batch_record(doc_type, operations, operation_results, sync_session_id, terminal_id)
@@ -221,6 +229,41 @@ def get_batch_processor(doc_type):
         raise ValueError(f"Unsupported DocType for batch processing: {doc_type}")
     
     return processor
+
+
+# What each processor saves, in the words a manager knows, for the Error Log.
+RECORD_KINDS = {
+    "POSInvoiceBatchProcessor": "sale",
+    "POSInvoiceReturnBatchProcessor": "refund",
+    "StockReservationBatchProcessor": "stock reservation",
+    "JournalEntryBatchProcessor": "journal entry",
+    "POSOpeningEntryBatchProcessor": "session opening",
+    "POSClosingEntryBatchProcessor": "session closing",
+    "CustomerBatchProcessor": "customer",
+}
+
+
+def keep_refusal(processor, operation, error):
+    """Keep why a till's record was refused, in Desk's Error Log (D11).
+
+    Called after the failed save was undone, and saved at once: an entry written before the undo,
+    or left unsaved until a later record of the same batch fails, used to vanish. The entry names
+    the till (and links to it), the kind of record and its number on the till.
+    """
+    try:
+        till = till_access.current_till()
+        kind = RECORD_KINDS.get(type(processor).__name__, type(processor).__name__) if processor else "record"
+        reason = str(error) or type(error).__name__
+        title = f"Till {till.name if till else '?'} refused {kind} {operation.get('localId') or ''}: {reason}"
+        frappe.log_error(
+            title=title[:140],
+            message=f"{title}\n\nCashier: {operation.get('userEmail') or '-'}\n\n{frappe.get_traceback()}",
+            reference_doctype=till_access.TILL_DOCTYPE if till else None,
+            reference_name=till.name if till else None,
+        )
+        frappe.db.commit()
+    except Exception:
+        frappe.logger().warning(f"[ShopremeSync] Could not keep the refusal of {operation.get('localId')}")
 
 
 def create_sync_batch_record(doc_type, operations, results, sync_session_id, terminal_id):
@@ -346,11 +389,11 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
             
         except frappe.ValidationError as e:
             frappe.db.rollback()
+            keep_refusal(self, operation, e)
             return self._classify_validation_error(operation, e)
         except Exception as e:
             frappe.db.rollback()
-            traceback_msg = frappe.get_traceback()
-            frappe.log_error(title=f"ShopremeSync POS Invoice Error: {operation.get('localId')}", message=traceback_msg)
+            keep_refusal(self, operation, e)
             return {
                 "queueItemId": operation.get("queueItemId"),
                 "localId": operation.get("localId"),
@@ -388,6 +431,7 @@ class POSInvoiceBatchProcessor(BaseBatchProcessor):
             "custom_shopreme_external_pos_source": payload.get("custom_shopreme_external_pos_source"),
             "custom_shopreme_cashier": payload.get("custom_shopreme_cashier"),
             "custom_shopreme_operation_log_id": payload.get("custom_shopreme_operation_log_id"),
+            "custom_shopreme_till_signature": payload.get("custom_shopreme_till_signature"),
             # What was discounted at the till and why, the coupon and the cashier's note.
             "remarks": payload.get("remarks"),
             "items": [
@@ -531,6 +575,7 @@ class POSInvoiceReturnBatchProcessor(BaseBatchProcessor):
             
         except Exception as e:
             frappe.db.rollback()
+            keep_refusal(self, operation, e)
             return {
                 "queueItemId": operation.get("queueItemId"),
                 "localId": operation.get("localId"),
@@ -587,6 +632,9 @@ class POSInvoiceReturnBatchProcessor(BaseBatchProcessor):
             "pos_profile": payload.get("pos_profile"),
             "custom_shopreme_offline_pos_session_id": payload.get("custom_shopreme_offline_pos_session_id"),
             "custom_shopreme_offline_pos_transaction_id": payload.get("custom_shopreme_offline_pos_transaction_id"),
+            "custom_shopreme_cashier": payload.get("custom_shopreme_cashier"),
+            "custom_shopreme_operation_log_id": payload.get("custom_shopreme_operation_log_id"),
+            "custom_shopreme_till_signature": payload.get("custom_shopreme_till_signature"),
             "items": negated_items,
             "payments": negated_payments,
             # The tax of the original sale, which may differ from today's
@@ -651,6 +699,7 @@ class StockReservationBatchProcessor(BaseBatchProcessor):
             
         except Exception as e:
             frappe.db.rollback()
+            keep_refusal(self, operation, e)
             return {
                 "queueItemId": operation.get("queueItemId"),
                 "localId": operation.get("localId"),
@@ -697,6 +746,7 @@ class JournalEntryBatchProcessor(BaseBatchProcessor):
             
         except Exception as e:
             frappe.db.rollback()
+            keep_refusal(self, operation, e)
             return {
                 "queueItemId": operation.get("queueItemId"),
                 "localId": operation.get("localId"),
@@ -748,8 +798,7 @@ class POSOpeningEntryBatchProcessor(BaseBatchProcessor):
             
         except Exception as e:
             frappe.db.rollback()
-            traceback_msg = frappe.get_traceback()
-            frappe.log_error(title=f"ShopremeSync POS Opening Error: {operation.get('localId')}", message=traceback_msg)
+            keep_refusal(self, operation, e)
             return {
                 "queueItemId": operation.get("queueItemId"),
                 "localId": operation.get("localId"),
@@ -875,7 +924,7 @@ class POSClosingEntryBatchProcessor(BaseBatchProcessor):
 
         except Exception as e:
             frappe.db.rollback()
-            frappe.log_error(frappe.get_traceback(), f"ShopremeSync POS Closing Entry Error: {operation.get('localId')}")
+            keep_refusal(self, operation, e)
             return {
                 "queueItemId": operation.get("queueItemId"),
                 "localId": operation.get("localId"),
@@ -940,6 +989,7 @@ class CustomerBatchProcessor(BaseBatchProcessor):
             
         except Exception as e:
             frappe.db.rollback()
+            keep_refusal(self, operation, e)
             return {
                 "queueItemId": operation.get("queueItemId"),
                 "localId": operation.get("localId"),

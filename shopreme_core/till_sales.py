@@ -47,6 +47,10 @@ def translate(kind, operations, till):
         operation = dict(operation)
         record = operation.get("payload") or {}
         operation["payload"] = _opening(record, profile) if kind == SHIFT_OPENING else _invoice(record, profile)
+        if kind != SHIFT_OPENING:
+            # Kept with the invoice (D10): the till's own log entry and its signature.
+            operation["payload"]["custom_shopreme_operation_log_id"] = operation.get("operationLogId")
+            operation["payload"]["custom_shopreme_till_signature"] = operation.get("signature")
         translated.append(operation)
     if kind == SALE and any(op["payload"].get("return_against") for op in translated):
         # A refund sent as a sale still goes in as a return.

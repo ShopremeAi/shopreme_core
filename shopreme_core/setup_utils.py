@@ -31,6 +31,39 @@ POS_USER_CUSTOM_FIELDS = {
 OLD_PIN_FIELD = "custom_shopreme_pos_pin"
 
 
+# What a till says about each sale and refund (D10): who sold it, the till's own log entry and
+# its signature. Read only; kept with the invoice.
+SALE_AUDIT_FIELDS = [
+    {
+        "fieldname": "custom_shopreme_cashier",
+        "label": "Cashier Name (Till)",
+        "fieldtype": "Data",
+        "read_only": 1,
+        "no_copy": 1,
+        "insert_after": "custom_shopreme_till",
+        "module": MODULE,
+    },
+    {
+        "fieldname": "custom_shopreme_operation_log_id",
+        "label": "Till Log ID",
+        "fieldtype": "Data",
+        "read_only": 1,
+        "no_copy": 1,
+        "insert_after": "custom_shopreme_cashier",
+        "module": MODULE,
+    },
+    {
+        "fieldname": "custom_shopreme_till_signature",
+        "label": "Till Signature",
+        "fieldtype": "Data",
+        "read_only": 1,
+        "no_copy": 1,
+        "insert_after": "custom_shopreme_operation_log_id",
+        "module": MODULE,
+    },
+]
+
+
 TILL_MARK_FIELDS = [
     {
         "fieldname": "custom_shopreme_till",
@@ -188,7 +221,7 @@ def create_till_access():
         user.add_roles(*missing)
 
     create_custom_fields({
-        "POS Invoice": TILL_MARK_FIELDS + SALE_MARK_FIELDS,
+        "POS Invoice": TILL_MARK_FIELDS + SALE_MARK_FIELDS + SALE_AUDIT_FIELDS,
         "POS Opening Entry": TILL_MARK_FIELDS,
         "POS Closing Entry": TILL_MARK_FIELDS,
         "Customer": CUSTOMER_FIELDS,

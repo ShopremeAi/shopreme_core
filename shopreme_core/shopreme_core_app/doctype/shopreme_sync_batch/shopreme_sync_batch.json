@@ -1,0 +1,141 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-19 12:00:00.000000",
+ "description": "The records of one kind in a till request (D10), with the result of each. Kept 90 days.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sync_session",
+  "terminal_id",
+  "doc_type",
+  "processed_at",
+  "column_break_1",
+  "operation_count",
+  "success_count",
+  "conflict_count",
+  "error_count",
+  "section_details",
+  "details"
+ ],
+ "fields": [
+  {
+   "fieldname": "sync_session",
+   "fieldtype": "Link",
+   "label": "Sync Session",
+   "read_only": 1,
+   "options": "Shopreme Sync Session",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "terminal_id",
+   "fieldtype": "Data",
+   "label": "Till",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "doc_type",
+   "fieldtype": "Data",
+   "label": "Kind",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "processed_at",
+   "fieldtype": "Datetime",
+   "label": "Processed At",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": "",
+   "read_only": 1
+  },
+  {
+   "fieldname": "operation_count",
+   "fieldtype": "Int",
+   "label": "Records",
+   "read_only": 1
+  },
+  {
+   "fieldname": "success_count",
+   "fieldtype": "Int",
+   "label": "Saved",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "conflict_count",
+   "fieldtype": "Int",
+   "label": "Conflicts",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_count",
+   "fieldtype": "Int",
+   "label": "Refused",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "section_details",
+   "fieldtype": "Section Break",
+   "label": "Results",
+   "read_only": 1
+  },
+  {
+   "fieldname": "details",
+   "fieldtype": "Code",
+   "label": "Each Record",
+   "read_only": 1,
+   "options": "JSON"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-19 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "shopreme_core_app",
+ "name": "Shopreme Sync Batch",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "delete": 1,
+   "print": 1,
+   "email": 0,
+   "share": 0,
+   "write": 0,
+   "create": 0
+  },
+  {
+   "role": "Shopreme Till Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "delete": 0,
+   "email": 0,
+   "share": 0,
+   "write": 0,
+   "create": 0
+  }
+ ],
+ "read_only": 1,
+ "sort_field": "processed_at",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "doc_type",
+ "track_changes": 0
+}
