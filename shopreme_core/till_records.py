@@ -14,7 +14,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr, flt, getdate, now_datetime
+from frappe.utils import add_to_date, cint, cstr, flt, getdate, now_datetime
 
 from shopreme_core import till_access
 
@@ -193,6 +193,30 @@ def _save_contact_and_address(doc, c, till):
 # Closing a shift
 # ---------------------------------------------------------------------------
 
+# Words a till recognises: it waits and tries again, with nothing to fix.
+STILL_FILING = "The Backend is still filing the sales of the previous closing. Try again shortly."
+# Filing takes seconds. A closing still unfiled after this long is a real problem,
+# so the platform's own refusal reaches the till and a person looks at it.
+FILING_MINUTES = 15
+
+
+def _still_filing(pos_profile):
+    """Whether a closing already submitted for this POS Profile still has sales
+    not filed into its invoices. The platform files them in the background when
+    a closing has many, and refuses to close another shift of the same day until
+    it has. A closing whose filing failed, or that is older than FILING_MINUTES,
+    does not count: it needs a person."""
+    return bool(frappe.db.sql(
+        """SELECT 1 FROM `tabPOS Invoice Reference` r
+           JOIN `tabPOS Closing Entry` c ON c.name = r.parent AND r.parenttype = 'POS Closing Entry'
+           JOIN `tabPOS Invoice` i ON i.name = r.pos_invoice
+           WHERE c.docstatus = 1 AND c.pos_profile = %s AND IFNULL(c.status, '') != 'Failed' AND c.creation >= %s
+             AND i.docstatus = 1 AND IFNULL(i.consolidated_invoice, '') = ''
+           LIMIT 1""",
+        (pos_profile, add_to_date(now_datetime(), minutes=-FILING_MINUTES)),
+    ))
+
+
 def close_shift(shift):
     """Close a shift with the sales the till names. Returns {"name"}, or
     {"missing": sale} when one of them is not on the Backend."""
@@ -224,6 +248,8 @@ def close_shift(shift):
         if name not in found:
             return {"missing": name}
     sales = [found[n] for n in names]
+    if _still_filing(till.pos_profile):
+        frappe.throw(_(STILL_FILING))
     # The platform insists that the cashier who closes is the one who sold.
     closer = sales[0].owner if sales else (s.get("cashier") or opening.user)
 
